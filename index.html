@@ -99,6 +99,22 @@ nav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stro
 .plan .sk{background:var(--sf2);color:var(--ink);border:1px solid var(--ln)}
 .plan .cn{background:var(--sf2);color:var(--rd);border:1px solid var(--ln)}
 .bdg{display:inline-block;background:var(--rd);color:#FFF;padding:1px 7px;border-radius:99px;font-size:.68rem;font-weight:600;margin-left:5px}
+.progress{height:8px;background:var(--sf2);border-radius:99px;overflow:hidden;margin:10px 0}
+.progress .fill{height:100%;background:var(--ac);border-radius:99px;transition:width .3s}
+.progress .fill.warn{background:#FF9500}
+.progress .fill.danger{background:var(--rd)}
+.pinfo{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.pinfo .item{background:var(--sf2);border-radius:8px;padding:8px 10px}
+.pinfo .item small{color:var(--mu);font-size:.62rem;display:block;text-transform:uppercase;letter-spacing:.03em;font-weight:600}
+.pinfo .item b{display:block;font-size:.85rem;margin-top:3px;font-weight:700}
+.pinfo .item.alert b{color:var(--rd)}
+.pinfo .item.warn b{color:#FF9500}
+.plan .cli-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px}
+.plan .cli-head .info{flex:1;min-width:0}
+.plan .cli-head b{font-size:1rem;display:block;overflow-wrap:anywhere}
+.plan .cli-head small{color:var(--mu);font-size:.75rem;display:block;margin-top:2px}
+.plan .cli-head .mb-badge{background:var(--ac);color:var(--acink);border-radius:8px;padding:6px 10px;font-size:.72rem;font-weight:700;text-align:center;flex-shrink:0}
+.plan .cli-head .mb-badge small{color:inherit;opacity:.85;font-size:.6rem;font-weight:500}
 @media(max-width:380px){.g3{grid-template-columns:1fr 1fr}.bal .big{font-size:1.7rem}}
 </style>
 </head>
@@ -181,7 +197,7 @@ nav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stro
     </div>
     <div id="sc-mega-fields" style="display:none">
       <input id="sc-meg" type="number" inputmode="decimal" placeholder="Megas a enviar">
-      <small id="sc-mega-hint" class="hint">O valor sera retirado do seu stock de megas.</small>
+      <small class="hint">O valor sera retirado do seu stock de megas.</small>
     </div>
     <input id="sc-val" type="number" inputmode="decimal" placeholder="Valor recebido do cliente (MT)">
     <label class="chk"><input type="checkbox" id="sc-fiado"> Ficou a dever</label>
@@ -329,6 +345,18 @@ function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2
 function fd(t){return new Date(t).toLocaleString("pt-PT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}
 function fday(t){var d=new Date(t),n=new Date(),dt=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime(),td=new Date(n.getFullYear(),n.getMonth(),n.getDate()).getTime();if(dt===td)return"Hoje";if(dt===td-864e5)return"Ontem";return d.toLocaleDateString("pt-PT",{day:"2-digit",month:"2-digit"})}
 function toast(m){var e=$("toast");e.textContent=m;e.classList.add("on");clearTimeout(tmr);tmr=setTimeout(function(){e.classList.remove("on")},2400)}
+function timeUntil(t){
+  var now=Date.now(),diff=t-now,late=diff<0;
+  diff=Math.abs(diff);
+  var days=Math.floor(diff/86400000);
+  var hours=Math.floor((diff%86400000)/3600000);
+  var mins=Math.floor((diff%3600000)/60000);
+  var str="";
+  if(days>0)str+=days+"d ";
+  if(hours>0||days>0)str+=hours+"h ";
+  str+=mins+"min";
+  return late?"Atrasado ha "+str:"Faltam "+str;
+}
 function n(id){return parseFloat(String($(id).value).replace(",","."))}
 function nc(v){v=String(v||"").replace(/\D/g,"");if(v.length===12&&v.indexOf("258")===0)v=v.slice(3);return v}
 function tpl(){return S.cfg.tpl||DEF}
@@ -450,9 +478,40 @@ function rPlans(){
   active.sort(function(a,b){return a.nextTime-b.nextTime});
   $("plist").innerHTML=active.map(function(p){
     var late=p.nextTime<now-6e4;
-    var left=p.totalDays-p.daysDone;
+    var remaining=p.totalDays-p.daysDone;
+    var percent=Math.round((p.daysDone/p.totalDays)*100);
+    var endTime=p.nextTime+(p.totalDays-p.daysDone-1)*86100000;
     var nt=new Date(p.nextTime).toLocaleString("pt-PT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
-    return '<div class="plan'+(late?' late':'')+'"><div class="ph"><div><b>'+esc(p.cli||p.num)+'</b><small>'+esc(p.num||"")+' - dia '+p.daysDone+' de '+p.totalDays+'</small></div><div style="text-align:right"><b>'+p.mbPerDay+' MB/dia</b><small>'+left+' restantes</small></div></div><div class="pi">Proximo: '+nt+(late?' <span class="bdg">ATRASADO</span>':'')+'</div><div class="pa"><button class="tr" data-act="transfer" data-id="'+p.id+'">Transferir agora</button><button class="sk" data-act="skipplan" data-id="'+p.id+'">Saltar dia</button><button class="cn" data-act="cancelplan" data-id="'+p.id+'">Cancelar</button></div></div>';
+    var et=new Date(endTime).toLocaleString("pt-PT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+    var untilNext=timeUntil(p.nextTime);
+    var untilEnd=timeUntil(endTime);
+    var fillCls=percent>=90?"danger":percent>=70?"warn":"";
+    var stateCls=late?"alert":remaining<=2?"warn":"";
+    var stateTxt=late?"Atrasado":remaining<=1?"Ultimo dia":remaining<=2?"A terminar":"Em curso";
+    return '<div class="plan'+(late?' late':'')+'">'+
+      '<div class="cli-head">'+
+        '<div class="info">'+
+          '<b>'+esc(p.cli||p.num||"Cliente")+'</b>'+
+          '<small>'+(p.num?'Tel: '+esc(p.num):'Sem numero')+' - Iniciado em '+new Date(p.startTime).toLocaleDateString("pt-PT")+'</small>'+
+        '</div>'+
+        '<div class="mb-badge">'+p.mbPerDay+'<small>MB/dia</small></div>'+
+      '</div>'+
+      '<div class="progress"><div class="fill '+fillCls+'" style="width:'+percent+'%"></div></div>'+
+      '<div class="pinfo">'+
+        '<div class="item '+stateCls+'"><small>Estado</small><b>'+stateTxt+'</b></div>'+
+        '<div class="item"><small>Dia</small><b>'+p.daysDone+' de '+p.totalDays+'</b></div>'+
+        '<div class="item'+(late?' alert':'')+'"><small>Proximo envio</small><b>'+nt+'</b></div>'+
+        '<div class="item"><small>Termina em</small><b>'+et+'</b></div>'+
+        '<div class="item"><small>Faltam</small><b>'+remaining+' dia'+(remaining===1?"":"s")+'</b></div>'+
+        '<div class="item"><small>Total</small><b>'+(p.mbPerDay*p.totalDays)+' MB</b></div>'+
+      '</div>'+
+      '<div class="pi">'+untilNext+' ao proximo envio - '+untilEnd+' ao fim do plano</div>'+
+      '<div class="pa">'+
+        '<button class="tr" data-act="transfer" data-id="'+p.id+'">Transferir agora</button>'+
+        '<button class="sk" data-act="skipplan" data-id="'+p.id+'">Saltar dia</button>'+
+        '<button class="cn" data-act="cancelplan" data-id="'+p.id+'">Cancelar</button>'+
+      '</div>'+
+    '</div>';
   }).join("");
 }
 
