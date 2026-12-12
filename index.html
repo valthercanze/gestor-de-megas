@@ -99,7 +99,6 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stro
 <body>
 <main>
 
-<!-- HOME -->
 <section id="t-home" class="tab on">
   <h1>Início</h1>
   <p class="sub" id="greeting">—</p>
@@ -128,7 +127,6 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stro
   </div>
 </section>
 
-<!-- SALES -->
 <section id="t-sales" class="tab">
   <h1>Vendas</h1>
   <p class="sub">Registe e consulte todas as vendas</p>
@@ -156,7 +154,6 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stro
   <div class="list" id="slist"></div>
 </section>
 
-<!-- STOCK -->
 <section id="t-stock" class="tab">
   <h1>Stock</h1>
   <p class="sub">Compre e controle os megas disponíveis</p>
@@ -193,7 +190,6 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stro
   </div>
 </section>
 
-<!-- DEBTS -->
 <section id="t-debts" class="tab">
   <h1>Dívidas</h1>
   <p class="sub">Controle quem lhe deve</p>
@@ -209,7 +205,6 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stro
   <div class="list" id="dlist"></div>
 </section>
 
-<!-- CLIENTS -->
 <section id="t-clients" class="tab">
   <h1>Clientes</h1>
   <p class="sub" id="clients-sub">—</p>
@@ -377,7 +372,7 @@ function show(t){
   ["home","sales","stock","debts","clients"].forEach(function(i){var e=$("t-"+i);if(e)e.classList.toggle("on",i===t)});
   document.querySelectorAll("nav button").forEach(function(b){b.classList.toggle("on",b.dataset.tab===t)});
   window.scrollTo(0,0);
-  if(t==="home")rHome();else if(t==="sales")rSales();else if(t==="stock")rStock();else if(t==="debts")rDebts();else if(t==="clients")rClients();
+  renderCurrent();
 }
 function renderCurrent(){
   if(curTab==="home")rHome();else if(curTab==="sales")rSales();else if(curTab==="stock")rStock();else if(curTab==="debts")rDebts();else if(curTab==="clients")rClients();
@@ -420,4 +415,72 @@ var A={
     var t=Date.now(),sid=uid();
     S.stock.push({id:sid,t:t,val:v,meg:q>0?fmtNum(q)+" "+(u===1024?"GB":"MB"):""});
     if(q>0)S.mb.push({id:uid(),t:t,mb:q*u,tipo:"compra",nota:"Compra",stockId:sid});
-    ["st-val","st-meg"].forEach(function
+    ["st-val","st-meg"].forEach(function(i){$(i).value=""});$("st-un").value="1";
+    save();renderCurrent();toast("Compra registada");
+  },
+  delstock:function(id){
+    if(!confirm("Apagar esta compra?"))return;
+    S.stock=S.stock.filter(function(x){return x.id!==id});
+    S.mb=S.mb.filter(function(x){return x.stockId!==id});
+    save();renderCurrent();toast("Compra apagada");
+  },
+  adddebt:function(){
+    var n=$("d-nome").value.trim(),v=num("d-val");
+    if(!n)return toast("Indique o nome");
+    if(!(v>0))return toast("Indique o valor");
+    S.debts.push({id:uid(),t:Date.now(),nome:n,rest:v,nota:$("d-nota").value.trim()});
+    ["d-nome","d-val","d-nota"].forEach(function(i){$(i).value=""});
+    save();renderCurrent();toast("Dívida adicionada");
+  },
+  pay:function(id){
+    var d=S.debts.filter(function(x){return x.id===id})[0];if(!d)return;
+    var inp=$("p-"+id),v=parseFloat(String(inp.value).replace(",","."));
+    if(!(v>0))v=d.rest;
+    if(v>=d.rest){S.debts=S.debts.filter(function(x){return x.id!==id});toast("Dívida paga por completo")}
+    else{d.rest-=v;toast("Restam "+fmtMT(d.rest))}
+    save();renderCurrent();
+  },
+  togglecli:function(k){openClients[k]=!openClients[k];rClients()},
+  bkout:function(){
+    $("bk").value=JSON.stringify(S);$("bk").select();
+    try{navigator.clipboard.writeText($("bk").value);toast("Cópia gerada e copiada")}catch(e){toast("Copie o texto da caixa")}
+  },
+  bkin:function(){
+    try{var o=JSON.parse($("bk").value);if(!o||!Array.isArray(o.sales))throw 0;
+      S={sales:o.sales||[],stock:o.stock||[],mb:o.mb||[],debts:o.debts||[],ups:o.ups||[],cfg:o.cfg||{}};
+      save();renderCurrent();toast("Dados restaurados")}
+    catch(e){toast("Cópia inválida")}
+  },
+  bkfile:function(){
+    try{var b=new Blob([JSON.stringify(S)],{type:"application/json"}),a=document.createElement("a"),d=new Date();
+      a.href=URL.createObjectURL(b);
+      a.download="megas-"+d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+".json";
+      document.body.appendChild(a);a.click();a.remove();toast("Ficheiro guardado")}
+    catch(e){toast("Erro ao guardar")}
+  }
+};
+
+document.addEventListener("click",function(e){
+  var tabBtn=e.target.closest("[data-tab]");
+  if(tabBtn){show(tabBtn.dataset.tab);return}
+  var gotoBtn=e.target.closest("[data-goto]");
+  if(gotoBtn){show(gotoBtn.dataset.goto);return}
+  var chip=e.target.closest("[data-filter]");
+  if(chip){
+    saleFilter=chip.dataset.filter;
+    document.querySelectorAll("[data-filter]").forEach(function(c){c.classList.toggle("on",c===chip)});
+    rSales();return;
+  }
+  var actBtn=e.target.closest("[data-act]");
+  if(actBtn&&A[actBtn.dataset.act]){A[actBtn.dataset.act](actBtn.dataset.id);return}
+});
+
+$("c-q").addEventListener("input",rClients);
+
+if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){try{navigator.serviceWorker.register("sw.js")}catch(e){}}
+
+renderCurrent();
+})();
+</script>
+</body>
+</html>
