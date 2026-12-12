@@ -85,14 +85,17 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stro
 .ic{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.15em;flex-shrink:0}
 .client-row{border-bottom:1px solid var(--line)}
 .client-row:last-child{border-bottom:0}
-.client-header{padding:13px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer;user-select:none}
+.client-header{padding:13px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;user-select:none}
 .client-header .info{flex:1;min-width:0}
 .client-header .info b{display:block;font-weight:600;overflow-wrap:anywhere}
 .client-header .info small{color:var(--mute);font-size:.78rem;margin-top:2px;display:block}
 .client-chev{transition:transform .2s;color:var(--mute);flex-shrink:0}
+.sell-btn{padding:7px 12px;border-radius:8px;background:var(--accent);color:var(--accent-ink);font-size:.78rem;font-weight:600;flex-shrink:0;white-space:nowrap}
+.sell-btn:active{opacity:.85}
 .client-history{padding:0 14px 12px;border-top:1px solid var(--line)}
 .client-history .hrow{padding:8px 0;display:flex;justify-content:space-between;border-bottom:1px solid var(--line);color:var(--mute);font-size:.83rem;gap:10px}
 .client-history .hrow:last-child{border-bottom:0}
+.client-history .hist-btn{margin-top:8px;width:100%;padding:10px;background:var(--surface2);border:1px solid var(--line);border-radius:8px;color:var(--ink);font-weight:600;font-size:.85rem}
 @media(max-width:380px){.grid3{grid-template-columns:1fr 1fr}.balance .big{font-size:1.8rem}}
 </style>
 </head>
@@ -360,10 +363,13 @@ function rClients(){
   $("clist").innerHTML=filtered.map(function(o){
     var open=openClients[o.key];
     var name=o.name||(o.num?"Sem nome":o.key);
-    return '<div class="client-row"><div class="client-header" data-act="togglecli" data-id="'+esc(o.key)+'"><div class="info"><b>'+esc(name)+(o.num?' · '+esc(o.num):'')+'</b><small>'+o.count+' compra'+(o.count===1?"":"s")+' · '+fmtMT(o.total)+(o.debts>0?' · <span style="color:var(--red)">deve '+fmtMT(o.debts)+'</span>':'')+'</small></div><svg class="client-chev ic" style="width:18px;height:18px;transform:rotate('+(open?"180":"0")+'deg)" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></div>'+
-    (open?'<div class="client-history">'+o.sales.slice().sort(function(a,b){return b.t-a.t}).map(function(s){
-      return '<div class="hrow"><span>'+fmtDate(s.t)+'</span><span>'+esc(s.meg||"?")+' MB · '+fmtMT(s.val)+'</span></div>';
-    }).join("")+'</div>':'')+'</div>';
+    var histHtml='';
+    if(open){
+      histHtml='<div class="client-history">'+o.sales.slice().sort(function(a,b){return b.t-a.t}).map(function(s){
+        return '<div class="hrow"><span>'+fmtDate(s.t)+'</span><span>'+esc(s.meg||"?")+' MB · '+fmtMT(s.val)+'</span></div>';
+      }).join("")+'<button class="hist-btn" data-act="vender" data-id="'+esc(o.key)+'">Vender a este cliente</button></div>';
+    }
+    return '<div class="client-row"><div class="client-header" data-act="togglecli" data-id="'+esc(o.key)+'"><div class="info"><b>'+esc(name)+(o.num?' · '+esc(o.num):'')+'</b><small>'+o.count+' compra'+(o.count===1?"":"s")+' · '+fmtMT(o.total)+(o.debts>0?' · <span style="color:var(--red)">deve '+fmtMT(o.debts)+'</span>':'')+'</small></div><button class="sell-btn" data-act="vender" data-id="'+esc(o.key)+'">Vender</button><svg class="client-chev ic" style="width:18px;height:18px;transform:rotate('+(open?"180":"0")+'deg)" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></div>'+histHtml+'</div>';
   }).join("");
 }
 
@@ -441,6 +447,22 @@ var A={
     save();renderCurrent();
   },
   togglecli:function(k){openClients[k]=!openClients[k];rClients()},
+  vender:function(k){
+    var cli="",num="";
+    for(var i=0;i<S.sales.length;i++){
+      var s=S.sales[i];
+      var sk=s.num||"n:"+String(s.cli||"").trim().toLowerCase();
+      if(sk===k){
+        if(s.cli&&!cli)cli=s.cli;
+        if(s.num&&!num)num=s.num;
+      }
+    }
+    $("s-cli").value=cli;
+    $("s-num").value=num;
+    show("sales");
+    setTimeout(function(){$("s-meg").focus()},150);
+    toast(cli?("Venda para "+cli):"Cliente preenchido — indique os megas");
+  },
   bkout:function(){
     $("bk").value=JSON.stringify(S);$("bk").select();
     try{navigator.clipboard.writeText($("bk").value);toast("Cópia gerada e copiada")}catch(e){toast("Copie o texto da caixa")}
