@@ -106,8 +106,8 @@ nav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stro
 <body>
 <main>
 <div class="modes">
-  <button data-mode="megas" class="on"> Megas</button>
-  <button data-mode="credito">Crédito</button>
+  <button data-mode="megas" class="on">📶 Megas</button>
+  <button data-mode="credito">💳 Crédito</button>
 </div>
 
 <section id="t-home" class="tab on">
@@ -236,6 +236,24 @@ nav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stro
 <section id="t-plans" class="tab">
   <h1>Planos</h1>
   <p class="sub">Envios diários dos planos semanais e mensais</p>
+  <div class="card" style="margin-bottom:14px">
+    <h3>Novo plano manual</h3>
+    <p class="sub" style="margin:0 0 8px">Crie um plano mesmo que não tenha vendido agora.</p>
+    <input id="p-cli" placeholder="Nome do cliente">
+    <input id="p-num" type="tel" inputmode="numeric" placeholder="Número (9 dígitos)">
+    <input id="p-mbdia" type="number" inputmode="numeric" placeholder="MB por dia" value="100">
+    <select id="p-dias" style="margin-top:8px">
+      <option value="7">7 dias (semanal)</option>
+      <option value="30">30 dias (mensal)</option>
+      <option value="15">15 dias</option>
+      <option value="1">1 dia</option>
+    </select>
+    <input id="p-val" type="number" inputmode="decimal" placeholder="Valor em MT (opcional)">
+    <label class="chk"><input type="checkbox" id="p-fiado"> Ficou a dever</label>
+    <button class="btn" data-act="addplan">Criar plano</button>
+    <small id="p-hint" class="hint"></small>
+  </div>
+  <h2>Planos ativos</h2>
   <div class="list" id="plist" style="background:none;box-shadow:none"></div>
 </section>
 
@@ -267,10 +285,11 @@ nav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stro
   <button data-tab="home" class="on"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h4v-6h6v6h4V10"/></svg>Início</button>
   <button data-tab="sales"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>Vendas</button>
   <button data-tab="stock"><svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5M12 13v8"/></svg>Stock</button>
-  <button data-tab="plans" class="pln"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Planos</button>
+  <button data-tab="plans"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Planos</button>
   <button data-tab="debts"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>Dívidas</button>
   <button data-tab="clients"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/></svg>Clientes</button>
 </nav>
+
 <script>
 (function(){
 var K="megas_v1",S={sales:[],salesCred:[],stock:[],stockCred:[],mb:[],cred:[],debts:[],plans:[],cfg:{}};
@@ -464,6 +483,24 @@ function addSale(dialIt){
 var A={
   send:function(){addSale(true)},
   addsale:function(){addSale(false)},
+  addplan:function(){
+    var cli=$("p-cli").value.trim(),nu=nc($("p-num").value),mbdia=n("p-mbdia")||100,dias=+$("p-dias").value||7,val=n("p-val")||0;
+    if(!cli&&!nu)return toast("Indique nome ou número");
+    if(nu&&nu.length!==9)return toast("Número inválido");
+    if(!(mbdia>0))return toast("Indique MB/dia");
+    if(!(dias>0))return toast("Indique dias");
+    var total=mbdia*dias;
+    if(S.mb.length&&total>saldo())toast("Atenção: só tem "+fMB(saldo()));
+    var sid=uid();
+    if(val>0)S.sales.push({id:sid,t:Date.now(),cli:cli,num:nu,meg:total,val:val,plano:dias});
+    S.plans.push({id:uid(),cli:cli,num:nu,mbPerDay:mbdia,totalDays:dias,daysDone:0,val:val,saleId:val>0?sid:null,startTime:Date.now(),nextTime:Date.now()});
+    S.mb.push({id:uid(),t:Date.now(),mb:-total,tipo:"plano",nota:cli||nu,saleId:val>0?sid:null});
+    if($("p-fiado").checked&&val>0)S.debts.push({id:uid(),t:Date.now(),nome:cli||nu,rest:val,nota:mbdia+"MB/dia x "+dias+"d"+(nu&&cli?" · "+nu:""),tipo:"megas"});
+    save();
+    ["p-cli","p-num","p-val"].forEach(function(i){$(i).value=""});
+    $("p-mbdia").value="100";$("p-dias").value="7";$("p-fiado").checked=false;$("p-hint").textContent="";
+    render();toast("Plano criado — "+dias+" dias de "+mbdia+" MB");
+  },
   sendcr:function(){
     var cli=$("sc-cli").value.trim(),nu=nc($("sc-num").value),face=n("sc-face"),v=n("sc-val");
     if(!(face>0))return toast("Indique crédito enviado");
@@ -618,6 +655,8 @@ $("s-plano").addEventListener("change",function(){
   var v=+this.value;$("s-plf").style.display=v>0?"":"none";
   if(v>0){var mb=n("s-mbdia")||100;$("s-plh").textContent="Total: "+(mb*v)+" MB em "+v+" dias"}
 });
+$("p-mbdia").addEventListener("input",function(){var d=+$("p-dias").value||7,m=n("p-mbdia")||100;$("p-hint").textContent="Total: "+(m*d)+" MB em "+d+" dias"});
+$("p-dias").addEventListener("change",function(){var d=+this.value,m=n("p-mbdia")||100;$("p-hint").textContent="Total: "+(m*d)+" MB em "+d+" dias"});
 
 if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){try{navigator.serviceWorker.register("sw.js")}catch(e){}}
 
