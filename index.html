@@ -14,7 +14,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 system-ui,sans-serif;padding-bottom:80px;border-top:4px solid var(--accent)}
 main{max-width:480px;margin:0 auto;padding:16px}
 h1{font-size:1.3rem;margin:0 0 12px;font-weight:700}
-h2{font-size:1rem;margin:20px 0 8px;font-weight:600;color:var(--mute)}
+h2{font-size:1rem;margin:20px 0 8px;font-weight:600;color:var(--mute);display:flex;justify-content:space-between;align-items:center;gap:8px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
 input,select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:8px}
 input:first-child,select:first-child{margin-top:0}
@@ -23,7 +23,7 @@ label.chk input{width:auto;margin:0}
 button{font:inherit;cursor:pointer;border:0}
 .btn{width:100%;margin-top:12px;border-radius:8px;padding:12px;font-weight:600;background:var(--accent);color:var(--accent-ink)}
 .btn.alt{background:var(--line);color:var(--ink)}
-.btn.sm{width:auto;margin:0;padding:8px 12px;font-size:.85rem}
+.btn.sm{width:auto;margin:0;padding:6px 10px;font-size:.8rem;font-weight:500;background:var(--line);color:var(--ink)}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
 .row:last-child{border-bottom:0}
 .row small{color:var(--mute);display:block;font-size:.8rem}
@@ -34,6 +34,9 @@ button{font:inherit;cursor:pointer;border:0}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .stat small{display:block;color:var(--mute);font-size:.75rem}
 .stat b{font-size:1.1rem;font-weight:700}
+.stat.hero{grid-column:1/-1;background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.stat.hero small{opacity:.9;color:inherit}
+.stat.hero b{font-size:1.5rem}
 .del{background:transparent;color:var(--mute);padding:4px 8px;border-radius:6px;font-size:.9rem}
 .del:hover{color:var(--accent);background:var(--line)}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -65,7 +68,7 @@ input:focus,button:focus{outline:2px solid var(--accent);outline-offset:1px}
     <button class="btn alt" data-act="addsale" style="margin-top:8px">Só registar</button>
   </div>
 
-  <h2>Últimas vendas</h2>
+  <h2>Vendas <button class="btn sm" data-act="toggleall" id="toggleBtn">Ver todas</button></h2>
   <div class="card" id="slist"></div>
 
   <h2>Quem me deve</h2>
@@ -103,7 +106,7 @@ input:focus,button:focus{outline:2px solid var(--accent);outline-offset:1px}
 
 <script>
 (function(){
-var K="megas_v1",S={sales:[],stock:[],mb:[],debts:[],ups:[],cfg:{}},cur="sales";
+var K="megas_v1",S={sales:[],stock:[],mb:[],debts:[],ups:[],cfg:{}},cur="sales",showAll=false;
 try{var raw=localStorage.getItem(K);if(raw){var o=JSON.parse(raw);S.sales=o.sales||[];S.stock=o.stock||[];S.mb=o.mb||[];S.debts=o.debts||[];S.ups=o.ups||[];S.cfg=o.cfg||{}}}catch(e){}
 var DEF="*162*8*2*{numero}*{megas}#";
 var $=function(i){return document.getElementById(i)};
@@ -127,16 +130,21 @@ function rBal(){var b=saldo();$("balance").innerHTML='<small>Megas disponíveis<
 function rStats(){
   var d0=new Date().setHours(0,0,0,0);
   var today=S.sales.filter(function(s){return s.t>=d0});
-  var totalS=today.reduce(function(a,s){return a+s.val},0);
-  $("stats").innerHTML='<div class="stat"><small>Vendido hoje</small><b>'+mt(totalS)+'</b></div>'+
+  var totalHoje=today.reduce(function(a,s){return a+s.val},0);
+  var totalGeral=S.sales.reduce(function(a,s){return a+s.val},0);
+  $("stats").innerHTML=
+    '<div class="stat hero"><small>Total vendido (histórico)</small><b>'+mt(totalGeral)+'</b></div>'+
+    '<div class="stat"><small>Vendido hoje</small><b>'+mt(totalHoje)+'</b></div>'+
     '<div class="stat"><small>Vendas hoje</small><b>'+today.length+'</b></div>';
 }
 
 function rSales(){
   rStats();
-  var l=S.sales.slice().sort(function(a,b){return b.t-a.t}).slice(0,20);
+  var l=S.sales.slice().sort(function(a,b){return b.t-a.t});
+  if(!showAll)l=l.slice(0,20);
+  $("toggleBtn").textContent=showAll?"Ver menos":"Ver todas ("+S.sales.length+")";
   $("slist").innerHTML=l.length?l.map(function(s){
-    return '<div class="row"><div><b>'+esc(s.cli||s.num||"Cliente")+'</b><small>'+esc(s.meg||"?")+' MB · '+fd(s.t)+'</small></div><div style="display:flex;align-items:center;gap:6px"><b>'+mt(s.val)+'</b><button class="del" data-act="delsale" data-id="'+s.id+'" aria-label="Apagar">✕</button></div></div>'
+    return '<div class="row"><div><b>'+esc(s.cli||s.num||"Cliente")+'</b><small>'+esc(s.meg||"?")+' MB · '+fd(s.t)+(s.num?' · '+esc(s.num):'')+'</small></div><div style="display:flex;align-items:center;gap:6px"><b>'+mt(s.val)+'</b><button class="del" data-act="delsale" data-id="'+s.id+'" aria-label="Apagar">✕</button></div></div>'
   }).join(""):'<div class="empty">Sem vendas ainda.</div>';
 }
 
@@ -145,7 +153,7 @@ function rDebts(){
   var l=S.debts.slice().sort(function(a,b){return b.t-a.t});
   $("dlist").innerHTML='<div class="row" style="padding-bottom:10px"><b>Total a receber</b><b style="color:var(--accent)">'+mt(total)+'</b></div>'+
     (l.length?l.map(function(d){
-      return '<div class="row"><div><b>'+esc(d.nome)+'</b><small>'+mt(d.rest)+' · '+fd(d.t)+(d.nota?' · '+esc(d.nota):'')+'</small></div><div style="display:flex;gap:6px"><button class="btn sm" data-act="pay" data-id="'+d.id+'">Receber</button><button class="del" data-act="deldebt" data-id="'+d.id+'" aria-label="Apagar">✕</button></div></div>'
+      return '<div class="row"><div><b>'+esc(d.nome)+'</b><small>'+mt(d.rest)+' · '+fd(d.t)+(d.nota?' · '+esc(d.nota):'')+'</small></div><div style="display:flex;gap:6px"><button class="btn sm" style="background:var(--accent);color:var(--accent-ink)" data-act="pay" data-id="'+d.id+'">Receber</button><button class="del" data-act="deldebt" data-id="'+d.id+'" aria-label="Apagar">✕</button></div></div>'
     }).join(""):'<div class="empty">Ninguém lhe deve.</div>');
 }
 
@@ -181,6 +189,7 @@ function addSale(doDial){
 var A={
   send:function(){addSale(true)},
   addsale:function(){addSale(false)},
+  toggleall:function(){showAll=!showAll;rSales()},
   delsale:function(id){
     var s=S.sales.filter(function(x){return x.id===id})[0];if(!s)return;
     var k=S.mb.filter(function(x){return x.saleId===id});
