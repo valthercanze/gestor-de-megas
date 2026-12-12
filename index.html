@@ -590,30 +590,53 @@ var A={
   vender:function(k){
     var isMg=mode==="megas",sa=isMg?S.sales:S.salesCred,cli="",nu="";
     for(var i=0;i<sa.length;i++){var s=sa[i],sk=s.num||"n:"+String(s.cli||"").trim().toLowerCase();if(sk===k){if(s.cli&&!cli)cli=s.cli;if(s.num&&!nu)nu=s.num}}
-    if(isMg){$("s-cli").value=cli;$("s-num").value=nu;show("sales");setTimeout(function(){$("s-val").focus()},150)}
-    else{$("sc-cli").value=cli;$("sc-num").value=nu;show("sales");setTimeout(function(){$("sc-face").focus()},150)}
-    toast("Cliente preenchido");
+    var numLimpo=String(nu||"").replace(/\D/g,"");
+    if(isMg){$("s-cli").value=cli;$("s-num").value=nu}
+    else{$("sc-cli").value=cli;$("sc-num").value=nu}
+    show("sales");
+    if(numLimpo){
+      var copiou=false;
+      try{navigator.clipboard.writeText(numLimpo);copiou=true}catch(e){
+        try{var ta=document.createElement("textarea");ta.value=numLimpo;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();document.execCommand("copy");ta.remove();copiou=true}catch(e2){}
+      }
+      if(copiou)toast("✓ Número "+numLimpo+" copiado · cliente preenchido");
+      else toast("Cliente preenchido (número no formulário)");
+      setTimeout(function(){if(isMg)$("s-val").focus();else $("sc-face").focus()},150);
+    }else{
+      toast(cli?("Cliente "+cli+" — sem número para copiar"):"Cliente preenchido");
+      setTimeout(function(){if(isMg)$("s-val").focus();else $("sc-face").focus()},150);
+    }
   },
   transfer:function(id){
     var p=S.plans.filter(function(x){return x.id===id})[0];if(!p)return;
     if(!confirm("Confirma transferência de "+p.mbPerDay+" MB para "+(p.cli||p.num)+"?"))return;
-    p.daysDone++;
     var now=Date.now();
-    p.nextTime=now+24*3600*1000-5*60*1000;
+    var prevScheduled=p.nextTime;
+    p.daysDone++;
+    // Base = horário agendado anterior + 24h - 5min (mantém o desvio de 5 min ao longo dos dias)
+    p.nextTime=prevScheduled+24*3600*1000-5*60*1000;
+    // Se ficou no passado (saltaste dias), avança até ser futuro
+    while(p.nextTime<=now)p.nextTime+=24*3600*1000;
     S.mb.push({id:uid(),t:now,mb:0,tipo:"transferencia",nota:"Dia "+p.daysDone+" — "+(p.cli||p.num),planId:p.id});
     var done=p.daysDone>=p.totalDays;
     if(done){
       S.plans=S.plans.filter(function(x){return x.id!==id});
       toast("Plano concluído!");
     }else{
-      toast("Transferido. Próximo: "+new Date(p.nextTime).toLocaleString("pt-PT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}));
+      var nt=new Date(p.nextTime);
+      var ts=nt.toLocaleString("pt-PT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+      toast("✓ Transferido. Próximo: "+ts+" (5 min mais cedo)");
     }
     save();rPlans();rHome();
   },
   skipplan:function(id){
     var p=S.plans.filter(function(x){return x.id===id})[0];if(!p)return;
     if(!confirm("Saltar dia sem enviar?"))return;
-    p.daysDone++;p.nextTime=Date.now()+24*3600*1000-5*60*1000;
+    var now=Date.now();
+    var prevScheduled=p.nextTime;
+    p.daysDone++;
+    p.nextTime=prevScheduled+24*3600*1000-5*60*1000;
+    while(p.nextTime<=now)p.nextTime+=24*3600*1000;
     if(p.daysDone>=p.totalDays)S.plans=S.plans.filter(function(x){return x.id!==id});
     save();rPlans();toast("Dia saltado");
   },
