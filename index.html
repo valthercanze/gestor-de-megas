@@ -209,7 +209,7 @@ nav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stro
       <input id="sc-cred-face" type="number" inputmode="decimal" placeholder="Credito enviado da operadora (MT face, opcional)">
       <input id="sc-meg-comp" type="number" inputmode="decimal" placeholder="Megas do seu stock (opcional)">
       <input id="sc-meg-custo" type="number" inputmode="decimal" placeholder="Custo dos megas do stock em MT (opcional)">
-      <small class="hint">O credito sai do stock de credito. Os megas do stock saem do stock de megas. O custo dos megas fica registado na venda de megas. Se deixares vazio, calcula com base no preco medio do stock.</small>
+      <small class="hint">O credito sai do stock de credito. Os megas do stock saem do stock de megas. O custo dos megas fica registado na venda de megas e abatido no lucro. Se deixares vazio, calcula com base no preco medio do stock.</small>
     </div>
     <input id="sc-val" type="number" inputmode="decimal" placeholder="Valor recebido do cliente (MT)">
     <label class="chk"><input type="checkbox" id="sc-fiado"> Ficou a dever</label>
@@ -396,12 +396,14 @@ function rHome(){
   $("h-week").textContent=fMT(sa.filter(function(s){return s.t>=w0}).reduce(function(a,s){return a+s.val},0));
   var ms=sa.filter(function(s){return s.t>=m0}),mv=ms.reduce(function(a,s){return a+s.val},0);$("h-month").textContent=fMT(mv);
 
+  // Lucro: vendas - compras de credito - custo dos megas usados em vendas
   var allSales=S.sales.concat(S.salesCred);
-  var allStock=S.stock.concat(S.stockCred);
   var sumV=function(arr,from){return arr.filter(function(x){return x.t>=from}).reduce(function(a,x){return a+x.val},0)};
-  var profitToday=sumV(allSales,d0)-sumV(allStock,d0);
-  var profitWeek=sumV(allSales,w0)-sumV(allStock,w0);
-  var profitMonth=sumV(allSales,m0)-sumV(allStock,m0);
+  var sumCredCusto=function(from){return S.stockCred.filter(function(x){return x.t>=from}).reduce(function(a,x){return a+x.val},0)};
+  var sumCustoMegas=function(from){return S.sales.filter(function(s){return s.t>=from&&s.custo&&s.custo>0}).reduce(function(a,s){return a+s.custo},0)};
+  var profitToday=sumV(allSales,d0)-sumCredCusto(d0)-sumCustoMegas(d0);
+  var profitWeek=sumV(allSales,w0)-sumCredCusto(w0)-sumCustoMegas(w0);
+  var profitMonth=sumV(allSales,m0)-sumCredCusto(m0)-sumCustoMegas(m0);
 
   $("h-profit-today").textContent=fMT(profitToday);
   $("h-prod").className="st "+(profitToday<0?"r":"g");
@@ -456,7 +458,9 @@ function rSales(){
   var html="";
   ord.forEach(function(k){
     var it=gr[k],dt2=it.reduce(function(a,s){return a+s.val},0);
-    html+='<div class="gh"><span>'+k+'</span><span>'+fMT(dt2)+'</span></div>';
+    var custoDia=it.reduce(function(a,s){return a+((s.custo&&s.custo>0)?s.custo:0)},0);
+    var headExtra=custoDia>0?' · custo '+fMT(custoDia):'';
+    html+='<div class="gh"><span>'+k+'</span><span>'+fMT(dt2)+headExtra+'</span></div>';
     it.forEach(function(s){
       var desc,extra="";
       if(isMg){
@@ -466,6 +470,7 @@ function rSales(){
         }else{
           desc=esc(s.meg)+' MB';
           if(s.plano>0&&s.pacoteMb>0){desc=esc(s.pacoteMb)+' MB (pacote)';extra="Envia "+esc(s.megStock||s.meg)+" MB do stock";}
+          if(s.custo&&s.custo>0)extra+=(extra?" · ":"")+"Custo: "+fMT(s.custo);
         }
       }else{
         if(s.tipo==="tudotop"){desc="Tudo Top "+esc(s.face)+" MT";if(s.compMb>0)extra="+"+esc(s.compMb)+" MB do stock";}
@@ -591,19 +596,20 @@ function rStock(){
     $("m-info").innerHTML=nn2>0?'<b>Usado para si:</b> '+fMB(us)+' em '+nn2+' registo(s)':"Ainda sem uso pessoal";
     var spent=S.stock.reduce(function(a,s){return a+s.val},0);
     var bought=S.mb.filter(function(x){return x.tipo==="compra"}).reduce(function(a,x){return a+x.mb},0);
+    var custoUsado=S.sales.filter(function(s){return s.custo&&s.custo>0}).reduce(function(a,s){return a+s.custo},0);
     var allSold=S.sales.reduce(function(a,s){return a+s.val},0)+S.salesCred.reduce(function(a,s){return a+s.val},0);
-    var allSpent=S.stock.reduce(function(a,s){return a+s.val},0)+S.stockCred.reduce(function(a,s){return a+s.val},0);
-    var pr=allSold-allSpent;
-    $("stk-res").innerHTML='<div class="st"><small>Gasto (modo)</small><b>'+fMT(spent)+'</b></div><div class="st"><small>MB total</small><b>'+fMB(bought)+'</b></div><div class="st '+(pr<0?"r":"g")+'"><small>Lucro total</small><b>'+fMT(pr)+'</b></div>';
+    var credCusto=S.stockCred.reduce(function(a,s){return a+s.val},0);
+    var pr=allSold-credCusto-custoUsado;
+    $("stk-res").innerHTML='<div class="st"><small>Custo megas usados</small><b>'+fMT(custoUsado)+'</b></div><div class="st"><small>MB total</small><b>'+fMB(bought)+'</b></div><div class="st '+(pr<0?"r":"g")+'"><small>Lucro total</small><b>'+fMT(pr)+'</b></div>';
     var l=S.stock.slice().sort(function(a,b){return b.t-a.t});
     $("stk-list").innerHTML=l.length?l.map(function(s){return '<div class="row"><div class="info"><b>'+fMT(s.val)+'</b><small>'+(s.meg?esc(s.meg)+' - ':'')+fd(s.t)+'</small></div><button class="x" data-act="delstock" data-id="'+s.id+'">X</button></div>'}).join(""):'<div class="empty">Sem compras</div>';
   }else{
     var spent2=S.stockCred.reduce(function(a,s){return a+s.val},0);
     var face=S.stockCred.reduce(function(a,s){return a+s.face},0);
+    var custoUsado2=S.sales.filter(function(s){return s.custo&&s.custo>0}).reduce(function(a,s){return a+s.custo},0);
     var allSold2=S.sales.reduce(function(a,s){return a+s.val},0)+S.salesCred.reduce(function(a,s){return a+s.val},0);
-    var allSpent2=S.stock.reduce(function(a,s){return a+s.val},0)+S.stockCred.reduce(function(a,s){return a+s.val},0);
-    var pr2=allSold2-allSpent2;
-    $("stk-res").innerHTML='<div class="st"><small>Gasto (modo)</small><b>'+fMT(spent2)+'</b></div><div class="st"><small>Face total</small><b>'+fMT(face)+'</b></div><div class="st '+(pr2<0?"r":"g")+'"><small>Lucro total</small><b>'+fMT(pr2)+'</b></div>';
+    var pr2=allSold2-spent2-custoUsado2;
+    $("stk-res").innerHTML='<div class="st"><small>Gasto credito</small><b>'+fMT(spent2)+'</b></div><div class="st"><small>Face total</small><b>'+fMT(face)+'</b></div><div class="st '+(pr2<0?"r":"g")+'"><small>Lucro total</small><b>'+fMT(pr2)+'</b></div>';
     $("stc-info").textContent="Stock: "+fMT(face)+" em credito disponivel";
     var l2=S.stockCred.slice().sort(function(a,b){return b.t-a.t});
     $("stk-list").innerHTML=l2.length?l2.map(function(s){return '<div class="row"><div class="info"><b>'+fMT(s.face)+' face</b><small>Pago '+fMT(s.val)+' - '+fd(s.t)+'</small></div><button class="x" data-act="delstockcr" data-id="'+s.id+'">X</button></div>'}).join(""):'<div class="empty">Sem compras</div>';
