@@ -396,7 +396,6 @@ function rHome(){
   $("h-week").textContent=fMT(sa.filter(function(s){return s.t>=w0}).reduce(function(a,s){return a+s.val},0));
   var ms=sa.filter(function(s){return s.t>=m0}),mv=ms.reduce(function(a,s){return a+s.val},0);$("h-month").textContent=fMT(mv);
 
-  // Lucro: vendas - compras de credito - custo dos megas usados em vendas
   var allSales=S.sales.concat(S.salesCred);
   var sumV=function(arr,from){return arr.filter(function(x){return x.t>=from}).reduce(function(a,x){return a+x.val},0)};
   var sumCredCusto=function(from){return S.stockCred.filter(function(x){return x.t>=from}).reduce(function(a,x){return a+x.val},0)};
@@ -466,7 +465,8 @@ function rSales(){
       if(isMg){
         if(s.tipo==="complemento"){
           desc="Complemento "+(s.nota||"")+" · "+esc(s.meg)+" MB";
-          extra="Custo: "+(s.custo>0?fMT(s.custo):"0 MT")+" · Valor ja cobrado no credito";
+          var custoUnit=s.custo>0&&s.meg>0?" ("+fN(Math.round(s.custo/s.meg*1024*100)/100)+" MT/GB)":"";
+          extra="Custo: "+(s.custo>0?fMT(s.custo)+custoUnit:"0 MT")+" · Valor ja cobrado no credito";
         }else{
           desc=esc(s.meg)+' MB';
           if(s.plano>0&&s.pacoteMb>0){desc=esc(s.pacoteMb)+' MB (pacote)';extra="Envia "+esc(s.megStock||s.meg)+" MB do stock";}
@@ -600,7 +600,9 @@ function rStock(){
     var allSold=S.sales.reduce(function(a,s){return a+s.val},0)+S.salesCred.reduce(function(a,s){return a+s.val},0);
     var credCusto=S.stockCred.reduce(function(a,s){return a+s.val},0);
     var pr=allSold-credCusto-custoUsado;
+    var precoMedio=bought>0?Math.round(spent/bought*1024*100)/100:0;
     $("stk-res").innerHTML='<div class="st"><small>Custo megas usados</small><b>'+fMT(custoUsado)+'</b></div><div class="st"><small>MB total</small><b>'+fMB(bought)+'</b></div><div class="st '+(pr<0?"r":"g")+'"><small>Lucro total</small><b>'+fMT(pr)+'</b></div>';
+    if(precoMedio>0)$("m-info").innerHTML+='<br><b>Preco medio do stock:</b> '+fN(precoMedio)+' MT/GB';
     var l=S.stock.slice().sort(function(a,b){return b.t-a.t});
     $("stk-list").innerHTML=l.length?l.map(function(s){return '<div class="row"><div class="info"><b>'+fMT(s.val)+'</b><small>'+(s.meg?esc(s.meg)+' - ':'')+fd(s.t)+'</small></div><button class="x" data-act="delstock" data-id="'+s.id+'">X</button></div>'}).join(""):'<div class="empty">Sem compras</div>';
   }else{
