@@ -208,7 +208,8 @@ nav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stro
       <input id="sc-meg" type="number" inputmode="decimal" placeholder="Total de megas que o cliente recebe">
       <input id="sc-cred-face" type="number" inputmode="decimal" placeholder="Credito enviado da operadora (MT face, opcional)">
       <input id="sc-meg-comp" type="number" inputmode="decimal" placeholder="Megas do seu stock (opcional)">
-      <small class="hint">O credito enviado sai do stock de credito. Os megas do stock saem do stock de megas. O lucro e calculado automaticamente.</small>
+      <input id="sc-meg-custo" type="number" inputmode="decimal" placeholder="Custo dos megas do stock em MT (opcional)">
+      <small class="hint">O credito sai do stock de credito. Os megas do stock saem do stock de megas. O custo dos megas fica registado na venda de megas. Se deixares vazio, calcula com base no preco medio do stock.</small>
     </div>
     <input id="sc-val" type="number" inputmode="decimal" placeholder="Valor recebido do cliente (MT)">
     <label class="chk"><input type="checkbox" id="sc-fiado"> Ficou a dever</label>
@@ -435,7 +436,7 @@ function rHome(){
     }else{$("h-subs-box").style.display="none"}
   }
   var rec=sa.slice().sort(function(a,b){return b.t-a.t}).slice(0,3);
-  $("h-rec").innerHTML=rec.length?rec.map(function(s){return '<div class="row"><div class="info"><b>'+esc(s.cli||s.num||"Cliente")+'</b><small>'+(isMg?esc(s.meg)+' MB':esc(s.tipo||"Credito"))+' - '+fd(s.t)+'</small></div><span class="val">'+fMT(s.val)+'</span></div>'}).join(""):'<div class="empty">Ainda sem vendas</div>';
+  $("h-rec").innerHTML=rec.length?rec.map(function(s){return '<div class="row"><div class="info"><b>'+esc(s.cli||s.num||"Cliente")+'</b><small>'+(isMg?(s.tipo==="complemento"?"Complemento "+esc(s.meg)+" MB":esc(s.meg)+" MB"):esc(s.tipo||"Credito"))+' - '+fd(s.t)+'</small></div><span class="val">'+fMT(s.val)+'</span></div>'}).join(""):'<div class="empty">Ainda sem vendas</div>';
 }
 
 function rSales(){
@@ -459,21 +460,28 @@ function rSales(){
     it.forEach(function(s){
       var desc,extra="";
       if(isMg){
-        desc=esc(s.meg)+' MB';
-        if(s.plano>0&&s.pacoteMb>0){desc=esc(s.pacoteMb)+' MB (pacote)';extra="Envia "+esc(s.megStock||s.meg)+" MB do stock";}
+        if(s.tipo==="complemento"){
+          desc="Complemento "+(s.nota||"")+" · "+esc(s.meg)+" MB";
+          extra="Custo: "+(s.custo>0?fMT(s.custo):"0 MT")+" · Valor ja cobrado no credito";
+        }else{
+          desc=esc(s.meg)+' MB';
+          if(s.plano>0&&s.pacoteMb>0){desc=esc(s.pacoteMb)+' MB (pacote)';extra="Envia "+esc(s.megStock||s.meg)+" MB do stock";}
+        }
       }else{
         if(s.tipo==="tudotop"){desc="Tudo Top "+esc(s.face)+" MT";if(s.compMb>0)extra="+"+esc(s.compMb)+" MB do stock";}
         else if(s.tipo==="megaSemanal"||s.tipo==="megaMensal"){
           desc=(s.tipo==="megaSemanal"?"Semanal ":"Mensal ")+fMb(s.meg);
           var det=[];
-          det.push("Credito enviado: "+(s.face>0?fMT(s.face):"0 MT"));
-          det.push("Megas do stock: "+(s.compMb>0?fMb(s.compMb):"0 MB"));
+          det.push("Credito: "+(s.face>0?fMT(s.face):"0 MT"));
+          det.push("Megas stock: "+(s.compMb>0?fMb(s.compMb):"0 MB"));
+          if(s.custoMeg>0)det.push("Custo megas: "+fMT(s.custoMeg));
           extra=det.join(" · ");
         }
         else if(s.tipo==="credito")desc="Credito "+esc(s.face)+" MT";
         else desc="Credito";
       }
-      html+='<div class="row"><div class="info"><b>'+esc(s.cli||s.num||"Cliente")+'</b><small>'+desc+' - '+fd(s.t)+'</small>'+(extra?'<small style="color:var(--ac);margin-top:2px">'+extra+'</small>':'')+'</div><div style="display:flex;align-items:center;gap:4px"><span class="val">'+fMT(s.val)+'</span><button class="x" data-act="'+(isMg?"delsale":"delsalecr")+'" data-id="'+s.id+'">X</button></div></div>';
+      var canDel=isMg?(s.tipo!=="complemento"):true;
+      html+='<div class="row"><div class="info"><b>'+esc(s.cli||s.num||"Cliente")+'</b><small>'+desc+' - '+fd(s.t)+'</small>'+(extra?'<small style="color:var(--ac);margin-top:2px">'+extra+'</small>':'')+'</div><div style="display:flex;align-items:center;gap:4px"><span class="val">'+fMT(s.val)+'</span>'+(canDel?'<button class="x" data-act="'+(isMg?"delsale":"delsalecr")+'" data-id="'+s.id+'">X</button>':'')+'</div></div>';
     });
   });
   $("slist").innerHTML=html;
@@ -547,6 +555,7 @@ function rSubs(){
     var isMegaPkg=(s.tipo==="megaSemanal"||s.tipo==="megaMensal");
     var compTxt=(isMegaPkg||s.compMb>0)?'<div class="item"><small>'+(s.tipo==="tudotop"?"Complemento":"Megas do stock")+'</small><b>'+((s.compMb>0)?fMb(s.compMb):"0 MB")+'</b></div>':'';
     var credTxt=isMegaPkg?'<div class="item"><small>Credito enviado</small><b>'+((s.face>0)?fMT(s.face):"0 MT")+'</b></div>':'';
+    var custoTxt2=isMegaPkg&&s.custo>0?'<div class="item"><small>Custo megas</small><b>'+fMT(s.custo)+'</b></div>':'';
     return '<div class="plan'+(late?' late':'')+'">'+
       '<div class="cli-head"><div class="info"><b>'+esc(s.cli||s.num||"Cliente")+'</b><small>'+(s.num?'Tel: '+esc(s.num):'Sem numero')+' - Desde '+startStr+'</small></div><div class="mb-badge">'+tipoBadge+'<small>'+custoTxt+'</small></div></div>'+
       '<div class="progress"><div class="fill '+fillCls+'" style="width:'+percent+'%"></div></div>'+
@@ -557,6 +566,7 @@ function rSubs(){
         '<div class="item"><small>Total</small><b>'+custoTxt+'</b></div>'+
         credTxt+
         compTxt+
+        custoTxt2+
       '</div>'+
       '<div class="pi">'+until+' ao fim do pacote</div>'+
       '<div class="pa"><button class="tr" data-act="renewsub" data-id="'+s.id+'">Renovar</button><button class="cn" data-act="delsub" data-id="'+s.id+'">Remover</button></div>'+
@@ -638,7 +648,7 @@ function rClients(){
   if(!fil.length){$("clist").innerHTML='<div class="empty">'+(list.length?"Nenhum encontrado":"Sem clientes")+'</div>';return}
   $("clist").innerHTML=fil.map(function(o){
     var op=openC[o.key],nm=o.name||(o.num?"Sem nome":o.key),hh="";
-    if(op){hh='<div class="chis">'+o.sales.slice().sort(function(a,b){return b.t-a.t}).map(function(s){return '<div class="hr"><span>'+fd(s.t)+'</span><span>'+(isMg?esc(s.meg)+' MB - ':'')+fMT(s.val)+'</span></div>'}).join("")+'</div>'}
+    if(op){hh='<div class="chis">'+o.sales.slice().sort(function(a,b){return b.t-a.t}).map(function(s){return '<div class="hr"><span>'+fd(s.t)+'</span><span>'+(isMg?(s.tipo==="complemento"?"Complemento "+esc(s.meg)+" MB":esc(s.meg)+" MB - "):"")+fMT(s.val)+'</span></div>'}).join("")+'</div>'}
     var subBadge=o.subsCount>0?' <span style="color:var(--gr);font-weight:600">('+o.subsCount+' assinatura'+(o.subsCount>1?"s":"")+')</span>':'';
     return '<div class="crow"><div class="chd" data-act="tog" data-id="'+esc(o.key)+'"><div class="info"><b>'+esc(nm)+(o.num?' - '+esc(o.num):'')+'</b><small>'+o.count+'x - '+fMT(o.total)+subBadge+(o.debts>0?' - <span style="color:var(--rd)">deve '+fMT(o.debts)+'</span>':'')+'</small></div><button class="sbtn" data-act="vender" data-id="'+esc(o.key)+'">Vender</button></div>'+hh+'</div>';
   }).join("");
@@ -733,18 +743,28 @@ var A={
       var meg=n("sc-meg");
       var credFace=n("sc-cred-face")||0;
       var compMb2=n("sc-meg-comp")||0;
+      var custoMeg=n("sc-meg-custo")||0;
       if(!(meg>0))return toast("Indique os megas totais");
+      if(custoMeg===0&&compMb2>0){
+        var totalGasto=S.stock.reduce(function(a,s){return a+s.val},0);
+        var totalMb=S.mb.filter(function(x){return x.tipo==="compra"}).reduce(function(a,x){return a+x.mb},0);
+        if(totalMb>0)custoMeg=Math.round((totalGasto/totalMb)*compMb2*100)/100;
+      }
       var dias2=tipo==="megaSemanal"?7:30;
       if(credFace>0&&credSaldo()<credFace)toast("Atencao: so tem "+fMT(credSaldo())+" em credito");
       if(compMb2>0&&S.mb.length&&compMb2>saldo())toast("Atencao: so tem "+fMB(saldo())+" de megas");
-      S.salesCred.push({id:sid,t:t,cli:cli,num:nu,face:credFace,val:v,meg:meg,tipo:tipo,compMb:compMb2});
+      var sidMeg=uid();
+      S.salesCred.push({id:sid,t:t,cli:cli,num:nu,face:credFace,val:v,meg:meg,tipo:tipo,compMb:compMb2,custoMeg:custoMeg,megSaleId:sidMeg});
       if(credFace>0)S.cred.push({id:uid(),t:t,mt:-credFace,tipo:"servico",nota:"Credito usado "+(tipo==="megaSemanal"?"semanal":"mensal")+" - "+(cli||nu),saleId:sid});
-      if(compMb2>0)S.mb.push({id:uid(),t:t,mb:-compMb2,tipo:"envio",nota:"Complemento megas "+(tipo==="megaSemanal"?"semanal":"mensal")+" - "+(cli||nu),saleId:sid});
-      S.subs.push({id:uid(),t:t,cli:cli,num:nu,tipo:tipo,desc:(tipo==="megaSemanal"?"Megas semanal ":"Megas mensal ")+fMb(meg),meg:meg,val:v,face:credFace,custo:0,startTime:t,endTime:t+dias2*86400000,dias:dias2,saleId:sid,compMb:compMb2});
+      if(compMb2>0){
+        S.mb.push({id:uid(),t:t,mb:-compMb2,tipo:"envio",nota:"Complemento megas "+(tipo==="megaSemanal"?"semanal":"mensal")+" - "+(cli||nu),saleId:sidMeg});
+        S.sales.push({id:sidMeg,t:t,cli:cli,num:nu,meg:compMb2,val:0,tipo:"complemento",custo:custoMeg,refCredito:sid,nota:(tipo==="megaSemanal"?"Semanal":"Mensal")+" + "+compMb2+"MB"});
+      }
+      S.subs.push({id:uid(),t:t,cli:cli,num:nu,tipo:tipo,desc:(tipo==="megaSemanal"?"Megas semanal ":"Megas mensal ")+fMb(meg),meg:meg,val:v,face:credFace,custo:custoMeg,startTime:t,endTime:t+dias2*86400000,dias:dias2,saleId:sid,compMb:compMb2});
       if($("sc-fiado").checked)S.debts.push({id:uid(),t:t,nome:cli||nu,rest:v,nota:(tipo==="megaSemanal"?"Megas semanal ":"Megas mensal ")+meg+" MB",tipo:"credito"});
     }
     save();
-    ["sc-cli","sc-num","sc-face","sc-val","sc-meg","sc-ttop-mb","sc-cred-face","sc-meg-comp"].forEach(function(i){if($(i))$(i).value=""});
+    ["sc-cli","sc-num","sc-face","sc-val","sc-meg","sc-ttop-mb","sc-cred-face","sc-meg-comp","sc-meg-custo"].forEach(function(i){if($(i))$(i).value=""});
     $("sc-fiado").checked=false;$("sc-tipo").value="credito";toggleCredFields();
     render();toast("Venda registada");
   },
@@ -757,8 +777,11 @@ var A={
   },
   delsalecr:function(id){
     if(!confirm("Apagar venda?"))return;
+    var sc=S.salesCred.filter(function(x){return x.id===id})[0];
+    if(sc&&sc.megSaleId)S.sales=S.sales.filter(function(x){return x.id!==sc.megSaleId});
     S.cred=S.cred.filter(function(x){return x.saleId!==id});
-    S.mb=S.mb.filter(function(x){return x.saleId!==id});
+    if(sc&&sc.megSaleId)S.mb=S.mb.filter(function(x){return x.saleId!==sc.megSaleId});
+    else S.mb=S.mb.filter(function(x){return x.saleId!==id});
     S.salesCred=S.salesCred.filter(function(x){return x.id!==id});
     save();render();toast("Apagada");
   },
@@ -767,15 +790,18 @@ var A={
     if(!confirm("Renovar "+s.desc+" para "+(s.cli||s.num)+"?"))return;
     var t=Date.now(),base=Math.max(s.endTime,t);
     s.endTime=base+s.dias*86400000;s.startTime=t;
-    var sid=uid();
+    var sid=uid(),sidMeg=uid();
     if(s.tipo==="tudotop"){
       S.salesCred.push({id:sid,t:t,cli:s.cli,num:s.num,face:s.pacote||0,val:s.val,tipo:s.tipo,renovacao:true,compMb:s.compMb||0});
       if(s.pacote)S.cred.push({id:uid(),t:t,mt:-s.pacote,tipo:"servico",nota:"Renovacao "+s.desc,saleId:sid});
       if(s.compMb>0)S.mb.push({id:uid(),t:t,mb:-s.compMb,tipo:"complemento",nota:"Renovacao complemento "+s.desc,saleId:sid});
     }else if(s.tipo==="megaSemanal"||s.tipo==="megaMensal"){
-      S.salesCred.push({id:sid,t:t,cli:s.cli,num:s.num,face:s.face||0,val:s.val,meg:s.meg,tipo:s.tipo,renovacao:true,compMb:s.compMb||0});
+      S.salesCred.push({id:sid,t:t,cli:s.cli,num:s.num,face:s.face||0,val:s.val,meg:s.meg,tipo:s.tipo,renovacao:true,compMb:s.compMb||0,custoMeg:s.custo||0,megSaleId:(s.compMb>0?sidMeg:null)});
       if(s.face>0)S.cred.push({id:uid(),t:t,mt:-s.face,tipo:"servico",nota:"Renovacao credito "+s.desc,saleId:sid});
-      if(s.compMb>0)S.mb.push({id:uid(),t:t,mb:-s.compMb,tipo:"envio",nota:"Renovacao complemento "+s.desc,saleId:sid});
+      if(s.compMb>0){
+        S.mb.push({id:uid(),t:t,mb:-s.compMb,tipo:"envio",nota:"Renovacao complemento "+s.desc,saleId:sidMeg});
+        S.sales.push({id:sidMeg,t:t,cli:s.cli,num:s.num,meg:s.compMb,val:0,tipo:"complemento",custo:s.custo||0,refCredito:sid,nota:"Renovacao "+s.desc});
+      }
     }
     save();render();toast("Renovada ate "+new Date(s.endTime).toLocaleDateString("pt-PT"));
   },
