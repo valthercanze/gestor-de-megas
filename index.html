@@ -202,14 +202,15 @@ nav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stro
         <option value="3000">Tudo Top 3000 MT - 30 dias</option>
       </select>
       <input id="sc-ttop-mb" type="number" inputmode="decimal" placeholder="Megas complementares do seu stock (opcional)">
-      <small class="hint">O valor do pacote sai do stock de credito. Os MB complementares saem do stock de megas.</small>
+      <input id="sc-ttop-custo" type="number" inputmode="decimal" placeholder="Custo dos megas do stock (auto: 17.5 MT/GB)">
+      <small class="hint">O valor do pacote sai do stock de credito. Os MB complementares saem do stock de megas. O custo calcula-se automaticamente a 17.5 MT/GB.</small>
     </div>
     <div id="sc-mega-fields" style="display:none">
       <input id="sc-meg" type="number" inputmode="decimal" placeholder="Total de megas que o cliente recebe">
       <input id="sc-cred-face" type="number" inputmode="decimal" placeholder="Credito enviado da operadora (MT face, opcional)">
       <input id="sc-meg-comp" type="number" inputmode="decimal" placeholder="Megas do seu stock (opcional)">
-      <input id="sc-meg-custo" type="number" inputmode="decimal" placeholder="Custo dos megas do stock em MT (opcional)">
-      <small class="hint">O credito sai do stock de credito. Os megas do stock saem do stock de megas. O custo dos megas fica registado na venda de megas e abatido no lucro. Se deixares vazio, calcula com base no preco medio do stock.</small>
+      <input id="sc-meg-custo" type="number" inputmode="decimal" placeholder="Custo dos megas do stock (auto: 17.5 MT/GB)">
+      <small class="hint">O credito sai do stock de credito. Os megas do stock saem do stock de megas. O custo calcula-se automaticamente a 17.5 MT/GB.</small>
     </div>
     <input id="sc-val" type="number" inputmode="decimal" placeholder="Valor recebido do cliente (MT)">
     <label class="chk"><input type="checkbox" id="sc-fiado"> Ficou a dever</label>
@@ -257,6 +258,11 @@ nav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stro
     </div>
     <button class="btn" data-act="settabela">Guardar tabela</button>
     <p class="sub" id="t-info" style="margin:8px 0 0"></p>
+    <div class="div"></div>
+    <p class="sub" style="margin:0 0 4px">Preco de 1 GB do seu stock (usado no calculo automatico da venda de credito).</p>
+    <input id="cfg-gbpreco" type="number" inputmode="decimal" placeholder="Preco por GB (MT)" value="17.5">
+    <button class="btn alt" data-act="setgbpreco">Guardar preco por GB</button>
+    <p class="sub" id="gb-info" style="margin:8px 0 0"></p>
   </div>
   <div class="card" id="cfg-aj">
     <h3>Ajustar megas</h3>
@@ -375,6 +381,8 @@ function credSaldo(){return S.cred.reduce(function(a,x){return a+x.mt},0)}
 function fMb(mb){var r=Math.round(mb);if(r>=1024){var gb=r/1024;if(Math.abs(gb-Math.round(gb))<0.005)return Math.round(gb)+" GB";return fN(gb)+" GB ("+r+" MB)"}return r+" MB"}
 function calcMb(v){var t=S.cfg.tabela;if(!t||!(t.preco>0)||!(t.mb>0))return null;return(v/t.preco)*t.mb}
 function autoMb(){var v=n("s-val"),h=$("s-hint"),t=S.cfg.tabela;if(!t||!v||!(v>0)){h.textContent="";return}var mb=calcMb(v);$("s-meg").value=Math.round(mb);h.textContent="Calculado: "+fMb(mb)}
+function precoGb(){return S.cfg.precoGb||17.5}
+function custoAutomatico(mb){return Math.round(mb/1024*precoGb()*100)/100}
 
 function toggleCredFields(){
   var tipo=$("sc-tipo").value;
@@ -473,7 +481,7 @@ function rSales(){
           if(s.custo&&s.custo>0)extra+=(extra?" · ":"")+"Custo: "+fMT(s.custo);
         }
       }else{
-        if(s.tipo==="tudotop"){desc="Tudo Top "+esc(s.face)+" MT";if(s.compMb>0)extra="+"+esc(s.compMb)+" MB do stock";}
+        if(s.tipo==="tudotop"){desc="Tudo Top "+esc(s.face)+" MT";if(s.compMb>0){extra="+"+esc(s.compMb)+" MB do stock";if(s.custoMeg>0)extra+=" · Custo: "+fMT(s.custoMeg);}}
         else if(s.tipo==="megaSemanal"||s.tipo==="megaMensal"){
           desc=(s.tipo==="megaSemanal"?"Semanal ":"Mensal ")+fMb(s.meg);
           var det=[];
@@ -592,6 +600,8 @@ function rStock(){
     var t=S.cfg.tabela;
     if(t&&t.preco>0&&t.mb>0){var mb=t.mb,q,un;if(mb%1024===0){q=mb/1024;un="1024"}else{q=mb;un="1"}$("t-preco").value=t.preco;$("t-qtd").value=q;$("t-un").value=un;$("t-info").innerHTML='<b style="color:var(--gr)">Ativa:</b> '+fN(t.preco)+' MT = '+fN(q)+' '+(un==="1024"?"GB":"MB")}
     else{$("t-preco").value="";$("t-qtd").value="";$("t-info").textContent="Sem tabela configurada"}
+    $("cfg-gbpreco").value=precoGb();
+    $("gb-info").innerHTML='<b style="color:var(--gr)">Ativo:</b> 1 GB = '+fN(precoGb())+' MT';
     var us=-S.mb.filter(function(x){return x.tipo==="pessoal"}).reduce(function(a,x){return a+x.mb},0),nn2=S.mb.filter(function(x){return x.tipo==="pessoal"}).length;
     $("m-info").innerHTML=nn2>0?'<b>Usado para si:</b> '+fMB(us)+' em '+nn2+' registo(s)':"Ainda sem uso pessoal";
     var spent=S.stock.reduce(function(a,s){return a+s.val},0);
@@ -739,13 +749,19 @@ var A={
     }else if(tipo==="tudotop"){
       var pkg=+$("sc-pacote").value;
       var compMb=n("sc-ttop-mb")||0;
+      var ttopCusto=n("sc-ttop-custo")||0;
+      if(ttopCusto===0&&compMb>0)ttopCusto=custoAutomatico(compMb);
       var dias=pkg===100?1:pkg===300?7:30;
       if(credSaldo()<pkg)toast("Atencao: so tem "+fMT(credSaldo())+" em credito");
       if(compMb>0&&S.mb.length&&compMb>saldo())toast("Atencao: so tem "+fMB(saldo())+" de megas para complementar");
-      S.salesCred.push({id:sid,t:t,cli:cli,num:nu,face:pkg,val:v,tipo:"tudotop",pacote:pkg,compMb:compMb});
+      var sidMeg=uid();
+      S.salesCred.push({id:sid,t:t,cli:cli,num:nu,face:pkg,val:v,tipo:"tudotop",pacote:pkg,compMb:compMb,custoMeg:ttopCusto,megSaleId:(compMb>0?sidMeg:null)});
       S.cred.push({id:uid(),t:t,mt:-pkg,tipo:"servico",nota:"Tudo Top "+pkg+" MT - "+(cli||nu),saleId:sid});
-      if(compMb>0)S.mb.push({id:uid(),t:t,mb:-compMb,tipo:"complemento",nota:"Complemento Tudo Top - "+(cli||nu),saleId:sid});
-      S.subs.push({id:uid(),t:t,cli:cli,num:nu,tipo:"tudotop",pacote:pkg,desc:"Tudo Top "+pkg+" MT",val:v,custo:pkg,startTime:t,endTime:t+dias*86400000,dias:dias,saleId:sid,compMb:compMb});
+      if(compMb>0){
+        S.mb.push({id:uid(),t:t,mb:-compMb,tipo:"complemento",nota:"Complemento Tudo Top - "+(cli||nu),saleId:sidMeg});
+        S.sales.push({id:sidMeg,t:t,cli:cli,num:nu,meg:compMb,val:0,tipo:"complemento",custo:ttopCusto,refCredito:sid,nota:"Tudo Top "+pkg+"MT + "+compMb+"MB"});
+      }
+      S.subs.push({id:uid(),t:t,cli:cli,num:nu,tipo:"tudotop",pacote:pkg,desc:"Tudo Top "+pkg+" MT",val:v,custo:ttopCusto,startTime:t,endTime:t+dias*86400000,dias:dias,saleId:sid,compMb:compMb});
       if($("sc-fiado").checked)S.debts.push({id:uid(),t:t,nome:cli||nu,rest:v,nota:"Tudo Top "+pkg+" MT"+(compMb>0?" + "+compMb+" MB":""),tipo:"credito"});
     }else if(tipo==="megaSemanal"||tipo==="megaMensal"){
       var meg=n("sc-meg");
@@ -753,26 +769,22 @@ var A={
       var compMb2=n("sc-meg-comp")||0;
       var custoMeg=n("sc-meg-custo")||0;
       if(!(meg>0))return toast("Indique os megas totais");
-      if(custoMeg===0&&compMb2>0){
-        var totalGasto=S.stock.reduce(function(a,s){return a+s.val},0);
-        var totalMb=S.mb.filter(function(x){return x.tipo==="compra"}).reduce(function(a,x){return a+x.mb},0);
-        if(totalMb>0)custoMeg=Math.round((totalGasto/totalMb)*compMb2*100)/100;
-      }
+      if(custoMeg===0&&compMb2>0)custoMeg=custoAutomatico(compMb2);
       var dias2=tipo==="megaSemanal"?7:30;
       if(credFace>0&&credSaldo()<credFace)toast("Atencao: so tem "+fMT(credSaldo())+" em credito");
       if(compMb2>0&&S.mb.length&&compMb2>saldo())toast("Atencao: so tem "+fMB(saldo())+" de megas");
-      var sidMeg=uid();
-      S.salesCred.push({id:sid,t:t,cli:cli,num:nu,face:credFace,val:v,meg:meg,tipo:tipo,compMb:compMb2,custoMeg:custoMeg,megSaleId:sidMeg});
+      var sidMeg2=uid();
+      S.salesCred.push({id:sid,t:t,cli:cli,num:nu,face:credFace,val:v,meg:meg,tipo:tipo,compMb:compMb2,custoMeg:custoMeg,megSaleId:(compMb2>0?sidMeg2:null)});
       if(credFace>0)S.cred.push({id:uid(),t:t,mt:-credFace,tipo:"servico",nota:"Credito usado "+(tipo==="megaSemanal"?"semanal":"mensal")+" - "+(cli||nu),saleId:sid});
       if(compMb2>0){
-        S.mb.push({id:uid(),t:t,mb:-compMb2,tipo:"envio",nota:"Complemento megas "+(tipo==="megaSemanal"?"semanal":"mensal")+" - "+(cli||nu),saleId:sidMeg});
-        S.sales.push({id:sidMeg,t:t,cli:cli,num:nu,meg:compMb2,val:0,tipo:"complemento",custo:custoMeg,refCredito:sid,nota:(tipo==="megaSemanal"?"Semanal":"Mensal")+" + "+compMb2+"MB"});
+        S.mb.push({id:uid(),t:t,mb:-compMb2,tipo:"envio",nota:"Complemento megas "+(tipo==="megaSemanal"?"semanal":"mensal")+" - "+(cli||nu),saleId:sidMeg2});
+        S.sales.push({id:sidMeg2,t:t,cli:cli,num:nu,meg:compMb2,val:0,tipo:"complemento",custo:custoMeg,refCredito:sid,nota:(tipo==="megaSemanal"?"Semanal":"Mensal")+" + "+compMb2+"MB"});
       }
       S.subs.push({id:uid(),t:t,cli:cli,num:nu,tipo:tipo,desc:(tipo==="megaSemanal"?"Megas semanal ":"Megas mensal ")+fMb(meg),meg:meg,val:v,face:credFace,custo:custoMeg,startTime:t,endTime:t+dias2*86400000,dias:dias2,saleId:sid,compMb:compMb2});
       if($("sc-fiado").checked)S.debts.push({id:uid(),t:t,nome:cli||nu,rest:v,nota:(tipo==="megaSemanal"?"Megas semanal ":"Megas mensal ")+meg+" MB",tipo:"credito"});
     }
     save();
-    ["sc-cli","sc-num","sc-face","sc-val","sc-meg","sc-ttop-mb","sc-cred-face","sc-meg-comp","sc-meg-custo"].forEach(function(i){if($(i))$(i).value=""});
+    ["sc-cli","sc-num","sc-face","sc-val","sc-meg","sc-ttop-mb","sc-ttop-custo","sc-cred-face","sc-meg-comp","sc-meg-custo"].forEach(function(i){if($(i))$(i).value=""});
     $("sc-fiado").checked=false;$("sc-tipo").value="credito";toggleCredFields();
     render();toast("Venda registada");
   },
@@ -800,9 +812,12 @@ var A={
     s.endTime=base+s.dias*86400000;s.startTime=t;
     var sid=uid(),sidMeg=uid();
     if(s.tipo==="tudotop"){
-      S.salesCred.push({id:sid,t:t,cli:s.cli,num:s.num,face:s.pacote||0,val:s.val,tipo:s.tipo,renovacao:true,compMb:s.compMb||0});
+      S.salesCred.push({id:sid,t:t,cli:s.cli,num:s.num,face:s.pacote||0,val:s.val,tipo:s.tipo,renovacao:true,compMb:s.compMb||0,custoMeg:s.custo||0,megSaleId:(s.compMb>0?sidMeg:null)});
       if(s.pacote)S.cred.push({id:uid(),t:t,mt:-s.pacote,tipo:"servico",nota:"Renovacao "+s.desc,saleId:sid});
-      if(s.compMb>0)S.mb.push({id:uid(),t:t,mb:-s.compMb,tipo:"complemento",nota:"Renovacao complemento "+s.desc,saleId:sid});
+      if(s.compMb>0){
+        S.mb.push({id:uid(),t:t,mb:-s.compMb,tipo:"complemento",nota:"Renovacao complemento "+s.desc,saleId:sidMeg});
+        S.sales.push({id:sidMeg,t:t,cli:s.cli,num:s.num,meg:s.compMb,val:0,tipo:"complemento",custo:s.custo||0,refCredito:sid,nota:"Renovacao Tudo Top"});
+      }
     }else if(s.tipo==="megaSemanal"||s.tipo==="megaMensal"){
       S.salesCred.push({id:sid,t:t,cli:s.cli,num:s.num,face:s.face||0,val:s.val,meg:s.meg,tipo:s.tipo,renovacao:true,compMb:s.compMb||0,custoMeg:s.custo||0,megSaleId:(s.compMb>0?sidMeg:null)});
       if(s.face>0)S.cred.push({id:uid(),t:t,mt:-s.face,tipo:"servico",nota:"Renovacao credito "+s.desc,saleId:sid});
@@ -817,6 +832,11 @@ var A={
     if(!confirm("Remover assinatura?"))return;
     S.subs=S.subs.filter(function(x){return x.id!==id});
     save();render();toast("Removida");
+  },
+  setgbpreco:function(){
+    var p=n("cfg-gbpreco");
+    if(!(p>0))return toast("Indique o preco por GB");
+    S.cfg.precoGb=p;save();rStock();toast("Preco por GB guardado: "+fN(p)+" MT");
   },
   addstock:function(){
     var v=n("st-val"),q=n("st-meg"),u=+$("st-un").value||1;
@@ -953,6 +973,16 @@ $("s-plano").addEventListener("change",function(){
   if(v>0){var mb=n("s-mbdia")||100;$("s-plh").textContent="Total a enviar: "+(mb*v)+" MB em "+v+" dias"}
 });
 $("sc-tipo").addEventListener("change",toggleCredFields);
+$("sc-meg-comp").addEventListener("input",function(){
+  var mb=n("sc-meg-comp");
+  if(mb>0)$("sc-meg-custo").value=custoAutomatico(mb);
+  else $("sc-meg-custo").value="";
+});
+$("sc-ttop-mb").addEventListener("input",function(){
+  var mb=n("sc-ttop-mb");
+  if(mb>0)$("sc-ttop-custo").value=custoAutomatico(mb);
+  else $("sc-ttop-custo").value="";
+});
 $("p-mbdia").addEventListener("input",function(){var d=+$("p-dias").value||7,m=n("p-mbdia")||100;$("p-hint").textContent="Total a enviar: "+(m*d)+" MB em "+d+" dias"});
 $("p-dias").addEventListener("change",function(){var d=+this.value,m=n("p-mbdia")||100;$("p-hint").textContent="Total a enviar: "+(m*d)+" MB em "+d+" dias"});
 
