@@ -112,8 +112,6 @@ nav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stro
 .plan .cli-head small{color:var(--mu);font-size:.75rem;display:block;margin-top:2px}
 .plan .cli-head .mb-badge{background:var(--ac);color:var(--acink);border-radius:8px;padding:6px 10px;font-size:.72rem;font-weight:700;text-align:center;flex-shrink:0}
 .plan .cli-head .mb-badge small{color:inherit;opacity:.85;font-size:.6rem;font-weight:500}
-.custo-tag{display:inline-block;background:var(--sf2);color:var(--ink);padding:2px 8px;border-radius:6px;font-size:.72rem;font-weight:600;margin-top:4px;border:1px solid var(--ln)}
-.custo-tag b{color:var(--rd)}
 @media(max-width:380px){.g3{grid-template-columns:1fr 1fr}.bal .big{font-size:1.7rem}}
 </style>
 </head>
@@ -128,9 +126,10 @@ nav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stro
   <h1>Inicio</h1>
   <p class="sub" id="greet">-</p>
   <div class="bal" id="h-bal"></div>
-  <div class="g2">
+  <div class="g3">
     <div class="st"><small>Vendido hoje</small><b id="h-today">0 MT</b></div>
     <div class="st"><small>Vendas hoje</small><b id="h-today-n">0</b></div>
+    <div class="st"><small>GB hoje</small><b id="h-gb-today">0 GB</b></div>
   </div>
   <div class="g3">
     <div class="st"><small>7 dias</small><b id="h-week">0 MT</b></div>
@@ -165,8 +164,6 @@ nav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stro
     <input id="s-num" type="tel" inputmode="numeric" placeholder="Numero (9 digitos)">
     <input id="s-val" type="number" inputmode="decimal" placeholder="Valor em MT">
     <input id="s-meg" type="number" inputmode="numeric" placeholder="Megas a enviar">
-    <input id="s-custo" type="number" inputmode="decimal" placeholder="Custo dos megas (auto)">
-    <small class="hint">O custo calcula-se automaticamente com o preco por GB configurado no Stock.</small>
     <small id="s-hint" class="hint"></small>
     <select id="s-plano" style="margin-top:10px">
       <option value="0">Envio unico</option>
@@ -304,7 +301,6 @@ nav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stro
     <input id="p-num" type="tel" inputmode="numeric" placeholder="Numero (9 digitos)">
     <input id="p-mbdia" type="number" inputmode="numeric" placeholder="MB por dia" value="100">
     <input id="p-pacote" type="number" inputmode="decimal" placeholder="Megas do pacote total (opcional)">
-    <input id="p-custo" type="number" inputmode="decimal" placeholder="Custo dos megas (auto)">
     <select id="p-dias" style="margin-top:8px">
       <option value="7">7 dias (semanal)</option>
       <option value="30">30 dias (mensal)</option>
@@ -360,7 +356,7 @@ var curTab="home",filter="today",mode="megas",openC={},tmr;
 
 function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast("Erro ao guardar")}}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
-function fMT(n){return Number(n||0).toLocaleString("pt-PT",{maximumFractionDigits:2})+" MT"}
+function fMT(n){return Number(Math.round((n||0)*100)/100).toLocaleString("pt-PT",{maximumFractionDigits:2})+" MT"}
 function fMB(n){return Number(n||0).toLocaleString("pt-PT",{maximumFractionDigits:1})+" MB"}
 function fN(n){return Number(n||0).toLocaleString("pt-PT",{maximumFractionDigits:2})}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
@@ -385,20 +381,9 @@ function saldo(){return S.mb.reduce(function(a,x){return a+x.mb},0)}
 function credSaldo(){return S.cred.reduce(function(a,x){return a+x.mt},0)}
 function fMb(mb){var r=Math.round(mb);if(r>=1024){var gb=r/1024;if(Math.abs(gb-Math.round(gb))<0.005)return Math.round(gb)+" GB";return fN(gb)+" GB ("+r+" MB)"}return r+" MB"}
 function calcMb(v){var t=S.cfg.tabela;if(!t||!(t.preco>0)||!(t.mb>0))return null;return(v/t.preco)*t.mb}
-function autoMb(){var v=n("s-val"),h=$("s-hint"),t=S.cfg.tabela;if(!t||!v||!(v>0)){h.textContent="";return}var mb=calcMb(v);$("s-meg").value=Math.round(mb);h.textContent="Calculado: "+fMb(mb);autoCustoMegas()}
+function autoMb(){var v=n("s-val"),h=$("s-hint"),t=S.cfg.tabela;if(!t||!v||!(v>0)){h.textContent="";return}var mb=calcMb(v);$("s-meg").value=Math.round(mb);h.textContent="Calculado: "+fMb(mb)}
 function precoGb(){return S.cfg.precoGb||17.5}
 function custoAutomatico(mb){return Math.round(mb/1024*precoGb()*100)/100}
-function autoCustoMegas(){
-  var plano=+$("s-plano").value||0,mb;
-  if(plano>0){var mbdia=n("s-mbdia")||100;mb=mbdia*plano}
-  else{mb=n("s-meg")||0}
-  if(mb>0)$("s-custo").value=custoAutomatico(mb);else $("s-custo").value="";
-}
-function autoCustoPlan(){
-  var mbdia=n("p-mbdia")||100,dias=+$("p-dias").value||7;
-  var mb=mbdia*dias;
-  if(mb>0)$("p-custo").value=custoAutomatico(mb);else $("p-custo").value="";
-}
 
 function toggleCredFields(){
   var tipo=$("sc-tipo").value;
@@ -417,6 +402,8 @@ function rHome(){
   var sa=isMg?S.sales:S.salesCred;
   var ts=sa.filter(function(s){return s.t>=d0}),tv=ts.reduce(function(a,s){return a+s.val},0);
   $("h-today").textContent=fMT(tv);$("h-today-n").textContent=ts.length;
+  var gbToday=S.sales.filter(function(s){return s.t>=d0}).reduce(function(a,s){return a+(s.meg||0)},0)/1024;
+  $("h-gb-today").textContent=fN(gbToday)+" GB";
   $("h-week").textContent=fMT(sa.filter(function(s){return s.t>=w0}).reduce(function(a,s){return a+s.val},0));
   var ms=sa.filter(function(s){return s.t>=m0}),mv=ms.reduce(function(a,s){return a+s.val},0);$("h-month").textContent=fMT(mv);
 
@@ -424,9 +411,9 @@ function rHome(){
   var sumV=function(arr,from){return arr.filter(function(x){return x.t>=from}).reduce(function(a,x){return a+x.val},0)};
   var sumCredCusto=function(from){return S.stockCred.filter(function(x){return x.t>=from}).reduce(function(a,x){return a+x.val},0)};
   var sumCustoMegas=function(from){return S.sales.filter(function(s){return s.t>=from&&s.custo&&s.custo>0}).reduce(function(a,s){return a+s.custo},0)};
-  var profitToday=sumV(allSales,d0)-sumCredCusto(d0)-sumCustoMegas(d0);
-  var profitWeek=sumV(allSales,w0)-sumCredCusto(w0)-sumCustoMegas(w0);
-  var profitMonth=sumV(allSales,m0)-sumCredCusto(m0)-sumCustoMegas(m0);
+  var profitToday=Math.round((sumV(allSales,d0)-sumCredCusto(d0)-sumCustoMegas(d0))*100)/100;
+  var profitWeek=Math.round((sumV(allSales,w0)-sumCredCusto(w0)-sumCustoMegas(w0))*100)/100;
+  var profitMonth=Math.round((sumV(allSales,m0)-sumCredCusto(m0)-sumCustoMegas(m0))*100)/100;
 
   $("h-profit-today").textContent=fMT(profitToday);
   $("h-prod").className="st "+(profitToday<0?"r":"g");
@@ -475,7 +462,8 @@ function rSales(){
   });
   var total=filtered.reduce(function(a,s){return a+s.val},0);
   var totalCusto=filtered.reduce(function(a,s){return a+((s.custo&&s.custo>0)?s.custo:0)},0);
-  $("sal-tot").innerHTML='<small>Total do periodo</small><b>'+fMT(total)+(totalCusto>0?' <span style="color:var(--mu);font-size:.75rem">(custo '+fMT(totalCusto)+' · lucro '+fMT(total-totalCusto)+')</span>':' <span style="color:var(--mu);font-size:.75rem">('+filtered.length+')</span>')+'</b>';
+  total=Math.round(total*100)/100;totalCusto=Math.round(totalCusto*100)/100;
+  $("sal-tot").innerHTML='<small>Total do periodo</small><b>'+fMT(total)+(totalCusto>0?' <span style="color:var(--mu);font-size:.75rem">(lucro '+fMT(total-totalCusto)+')</span>':' <span style="color:var(--mu);font-size:.75rem">('+filtered.length+')</span>')+'</b>';
   if(!filtered.length){$("slist").innerHTML='<div class="empty">Sem vendas neste periodo</div>';return}
   var sorted=filtered.slice().sort(function(a,b){return b.t-a.t}),gr={},ord=[];
   sorted.forEach(function(s){var k=fday(s.t);if(!gr[k]){gr[k]=[];ord.push(k)}gr[k].push(s)});
@@ -483,31 +471,25 @@ function rSales(){
   ord.forEach(function(k){
     var it=gr[k],dt2=it.reduce(function(a,s){return a+s.val},0);
     var custoDia=it.reduce(function(a,s){return a+((s.custo&&s.custo>0)?s.custo:0)},0);
-    var headExtra=custoDia>0?' · custo '+fMT(custoDia):'';
+    var headExtra=custoDia>0?' · lucro '+fMT(dt2-custoDia):'';
     html+='<div class="gh"><span>'+k+'</span><span>'+fMT(dt2)+headExtra+'</span></div>';
     it.forEach(function(s){
       var desc,extra="";
       if(isMg){
         if(s.tipo==="complemento"){
           desc="Complemento · "+fMb(s.meg);
-          var unit=s.meg>0?Math.round(s.custo/s.meg*1024*100)/100:0;
-          extra="Preco de custo: "+fMT(s.custo)+(unit>0?" ("+fN(unit)+" MT/GB)":"")+" — pago na venda de credito";
         }else{
           desc=esc(s.meg)+' MB';
           if(s.plano>0&&s.pacoteMb>0){desc=esc(s.pacoteMb)+' MB (pacote)';extra="Envia "+esc(s.megStock||s.meg)+" MB do stock";}
-          if(s.custo&&s.custo>0){
-            var unit2=s.meg>0?Math.round(s.custo/s.meg*1024*100)/100:0;
-            extra+=(extra?" · ":"")+"Preco de custo: "+fMT(s.custo)+(unit2>0?" ("+fN(unit2)+" MT/GB)":"");
-          }
         }
       }else{
-        if(s.tipo==="tudotop"){desc="Tudo Top "+esc(s.face)+" MT";if(s.compMb>0){extra="+"+esc(s.compMb)+" MB do stock";if(s.custoMeg>0)extra+=" · Custo megas: "+fMT(s.custoMeg);}}
+        if(s.tipo==="tudotop"){desc="Tudo Top "+esc(s.face)+" MT";if(s.compMb>0)extra="+"+esc(s.compMb)+" MB do stock";}
         else if(s.tipo==="megaSemanal"||s.tipo==="megaMensal"){
           desc=(s.tipo==="megaSemanal"?"Semanal ":"Mensal ")+fMb(s.meg);
           var det=[];
           det.push("Credito: "+(s.face>0?fMT(s.face):"0 MT"));
-          det.push("Megas stock: "+(s.compMb>0?fMb(s.compMb):"0 MB"));
-          if(s.custoMeg>0)det.push("Custo megas: "+fMT(s.custoMeg));
+          det.push("Megas: "+(s.compMb>0?fMb(s.compMb):"0 MB"));
+          if(s.custoMeg>0)det.push("Lucro: "+fMT(s.val-s.custoMeg-(s.face>0?s.face:0)));
           extra=det.join(" · ");
         }
         else if(s.tipo==="credito")desc="Credito "+esc(s.face)+" MT";
@@ -629,7 +611,7 @@ function rStock(){
     var custoUsado=S.sales.filter(function(s){return s.custo&&s.custo>0}).reduce(function(a,s){return a+s.custo},0);
     var allSold=S.sales.reduce(function(a,s){return a+s.val},0)+S.salesCred.reduce(function(a,s){return a+s.val},0);
     var credCusto=S.stockCred.reduce(function(a,s){return a+s.val},0);
-    var pr=allSold-credCusto-custoUsado;
+    var pr=Math.round((allSold-credCusto-custoUsado)*100)/100;
     var precoMedio=bought>0?Math.round(spent/bought*1024*100)/100:0;
     $("stk-res").innerHTML='<div class="st"><small>Custo megas usados</small><b>'+fMT(custoUsado)+'</b></div><div class="st"><small>MB total</small><b>'+fMB(bought)+'</b></div><div class="st '+(pr<0?"r":"g")+'"><small>Lucro total</small><b>'+fMT(pr)+'</b></div>';
     if(precoMedio>0)$("m-info").innerHTML+='<br><b>Preco medio do stock:</b> '+fN(precoMedio)+' MT/GB';
@@ -640,7 +622,7 @@ function rStock(){
     var face=S.stockCred.reduce(function(a,s){return a+s.face},0);
     var custoUsado2=S.sales.filter(function(s){return s.custo&&s.custo>0}).reduce(function(a,s){return a+s.custo},0);
     var allSold2=S.sales.reduce(function(a,s){return a+s.val},0)+S.salesCred.reduce(function(a,s){return a+s.val},0);
-    var pr2=allSold2-spent2-custoUsado2;
+    var pr2=Math.round((allSold2-spent2-custoUsado2)*100)/100;
     $("stk-res").innerHTML='<div class="st"><small>Gasto credito</small><b>'+fMT(spent2)+'</b></div><div class="st"><small>Face total</small><b>'+fMT(face)+'</b></div><div class="st '+(pr2<0?"r":"g")+'"><small>Lucro total</small><b>'+fMT(pr2)+'</b></div>';
     $("stc-info").textContent="Stock: "+fMT(face)+" em credito disponivel";
     var l2=S.stockCred.slice().sort(function(a,b){return b.t-a.t});
@@ -714,15 +696,13 @@ function addSale(dialIt){
   if(plano>0){megVenda=pacoteMb>0?pacoteMb:mbdia*plano;megStock=mbdia*plano}
   else{megVenda=+m;megStock=+m}
   if(S.mb.length&&megStock>saldo())toast("Atencao: so tem "+fMB(saldo()));
-  var custo=n("s-custo")||0;
-  if(custo===0&&megStock>0)custo=custoAutomatico(megStock);
   var sid=uid();
-  S.sales.push({id:sid,t:Date.now(),cli:cli,num:nu,meg:megVenda,val:v,plano:plano,pacoteMb:pacoteMb,megStock:megStock,custo:custo});
+  S.sales.push({id:sid,t:Date.now(),cli:cli,num:nu,meg:megVenda,val:v,plano:plano,pacoteMb:pacoteMb,megStock:megStock});
   S.mb.push({id:uid(),t:Date.now(),mb:-megStock,tipo:plano>0?"plano":"envio",nota:cli||nu,saleId:sid});
   if(plano>0)S.plans.push({id:uid(),cli:cli,num:nu,mbPerDay:mbdia,totalDays:plano,daysDone:0,val:v,saleId:sid,startTime:Date.now(),nextTime:Date.now(),pacoteMb:pacoteMb});
   if($("s-fiado").checked)S.debts.push({id:uid(),t:Date.now(),nome:cli||nu,rest:v,nota:(plano>0?(mbdia+"MB/dia x "+plano+"d"+(pacoteMb>0?" (pacote "+pacoteMb+"MB)":"")):m+" MB")+(nu&&cli?" - "+nu:""),tipo:"megas"});
   save();
-  ["s-cli","s-num","s-meg","s-val","s-pacote","s-custo"].forEach(function(i){$(i).value=""});$("s-hint").textContent="";$("s-fiado").checked=false;$("s-plano").value="0";$("s-plf").style.display="none";
+  ["s-cli","s-num","s-meg","s-val","s-pacote"].forEach(function(i){$(i).value=""});$("s-hint").textContent="";$("s-fiado").checked=false;$("s-plano").value="0";$("s-plf").style.display="none";
   render();
   if(dialIt&&nu&&plano===0){dial(nu,m);toast("Venda registada")}
   else if(plano>0)toast("Plano criado - veja em Planos");
@@ -741,248 +721,16 @@ var A={
     if(!(dias>0))return toast("Indique dias");
     var megStock=mbdia*dias,megVenda=pacoteMb>0?pacoteMb:megStock;
     if(S.mb.length&&megStock>saldo())toast("Atencao: so tem "+fMB(saldo()));
-    var custo=n("p-custo")||0;
-    if(custo===0&&megStock>0)custo=custoAutomatico(megStock);
     var sid=uid();
-    if(val>0)S.sales.push({id:sid,t:Date.now(),cli:cli,num:nu,meg:megVenda,val:val,plano:dias,pacoteMb:pacoteMb,megStock:megStock,custo:custo});
+    if(val>0)S.sales.push({id:sid,t:Date.now(),cli:cli,num:nu,meg:megVenda,val:val,plano:dias,pacoteMb:pacoteMb,megStock:megStock});
     S.plans.push({id:uid(),cli:cli,num:nu,mbPerDay:mbdia,totalDays:dias,daysDone:0,val:val,saleId:val>0?sid:null,startTime:Date.now(),nextTime:Date.now(),pacoteMb:pacoteMb});
     S.mb.push({id:uid(),t:Date.now(),mb:-megStock,tipo:"plano",nota:cli||nu,saleId:val>0?sid:null});
     if($("p-fiado").checked&&val>0)S.debts.push({id:uid(),t:Date.now(),nome:cli||nu,rest:val,nota:mbdia+"MB/dia x "+dias+"d"+(pacoteMb>0?" (pacote "+pacoteMb+"MB)":"")+(nu&&cli?" - "+nu:""),tipo:"megas"});
     save();
-    ["p-cli","p-num","p-val","p-pacote","p-custo"].forEach(function(i){$(i).value=""});
+    ["p-cli","p-num","p-val","p-pacote"].forEach(function(i){$(i).value=""});
     $("p-mbdia").value="100";$("p-dias").value="7";$("p-fiado").checked=false;$("p-hint").textContent="";
     render();toast("Plano criado - "+dias+" dias de "+mbdia+" MB");
   },
   sendcr:function(){
     var tipo=$("sc-tipo").value,cli=$("sc-cli").value.trim(),nu=nc($("sc-num").value),v=n("sc-val");
-    if(!(v>0))return toast("Indique valor recebido");
-    if(!cli&&!nu)return toast("Indique nome ou numero");
-    if(nu&&nu.length!==9)return toast("Numero invalido");
-    var sid=uid(),t=Date.now();
-    if(tipo==="credito"){
-      var face=n("sc-face");
-      if(!(face>0))return toast("Indique credito enviado");
-      S.salesCred.push({id:sid,t:t,cli:cli,num:nu,face:face,val:v,tipo:"credito"});
-      S.cred.push({id:uid(),t:t,mt:-face,tipo:"venda",nota:cli||nu,saleId:sid});
-      if($("sc-fiado").checked)S.debts.push({id:uid(),t:t,nome:cli||nu,rest:v,nota:"Credito "+face+" MT",tipo:"credito"});
-    }else if(tipo==="tudotop"){
-      var pkg=+$("sc-pacote").value,compMb=n("sc-ttop-mb")||0,ttopCusto=n("sc-ttop-custo")||0;
-      if(ttopCusto===0&&compMb>0)ttopCusto=custoAutomatico(compMb);
-      var dias=pkg===100?1:pkg===300?7:30;
-      if(credSaldo()<pkg)toast("Atencao: so tem "+fMT(credSaldo())+" em credito");
-      if(compMb>0&&S.mb.length&&compMb>saldo())toast("Atencao: so tem "+fMB(saldo())+" de megas para complementar");
-      var sidMeg=uid();
-      S.salesCred.push({id:sid,t:t,cli:cli,num:nu,face:pkg,val:v,tipo:"tudotop",pacote:pkg,compMb:compMb,custoMeg:ttopCusto,megSaleId:(compMb>0?sidMeg:null)});
-      S.cred.push({id:uid(),t:t,mt:-pkg,tipo:"servico",nota:"Tudo Top "+pkg+" MT - "+(cli||nu),saleId:sid});
-      if(compMb>0){S.mb.push({id:uid(),t:t,mb:-compMb,tipo:"complemento",nota:"Tudo Top "+pkg+" MT",saleId:sidMeg});S.sales.push({id:sidMeg,t:t,cli:cli,num:nu,meg:compMb,val:0,tipo:"complemento",custo:ttopCusto,refCredito:sid,nota:"Tudo Top "+pkg+" MT"})}
-      S.subs.push({id:uid(),t:t,cli:cli,num:nu,tipo:"tudotop",pacote:pkg,desc:"Tudo Top "+pkg+" MT",val:v,custo:ttopCusto,startTime:t,endTime:t+dias*86400000,dias:dias,saleId:sid,compMb:compMb});
-      if($("sc-fiado").checked)S.debts.push({id:uid(),t:t,nome:cli||nu,rest:v,nota:"Tudo Top "+pkg+" MT"+(compMb>0?" + "+compMb+" MB":""),tipo:"credito"});
-    }else if(tipo==="megaSemanal"||tipo==="megaMensal"){
-      var meg=n("sc-meg"),credFace=n("sc-cred-face")||0,compMb2=n("sc-meg-comp")||0,custoMeg=n("sc-meg-custo")||0;
-      if(!(meg>0))return toast("Indique os megas totais");
-      if(custoMeg===0&&compMb2>0)custoMeg=custoAutomatico(compMb2);
-      var dias2=tipo==="megaSemanal"?7:30;
-      if(credFace>0&&credSaldo()<credFace)toast("Atencao: so tem "+fMT(credSaldo())+" em credito");
-      if(compMb2>0&&S.mb.length&&compMb2>saldo())toast("Atencao: so tem "+fMB(saldo())+" de megas");
-      var sidMeg2=uid();
-      S.salesCred.push({id:sid,t:t,cli:cli,num:nu,face:credFace,val:v,meg:meg,tipo:tipo,compMb:compMb2,custoMeg:custoMeg,megSaleId:(compMb2>0?sidMeg2:null)});
-      if(credFace>0)S.cred.push({id:uid(),t:t,mt:-credFace,tipo:"servico",nota:"Credito usado "+(tipo==="megaSemanal"?"semanal":"mensal")+" - "+(cli||nu),saleId:sid});
-      if(compMb2>0){S.mb.push({id:uid(),t:t,mb:-compMb2,tipo:"envio",nota:"Megas semanal/mensal via credito",saleId:sidMeg2});S.sales.push({id:sidMeg2,t:t,cli:cli,num:nu,meg:compMb2,val:0,tipo:"complemento",custo:custoMeg,refCredito:sid,nota:(tipo==="megaSemanal"?"Semanal":"Mensal")+" via credito"})}
-      S.subs.push({id:uid(),t:t,cli:cli,num:nu,tipo:tipo,desc:(tipo==="megaSemanal"?"Megas semanal ":"Megas mensal ")+fMb(meg),meg:meg,val:v,face:credFace,custo:custoMeg,startTime:t,endTime:t+dias2*86400000,dias:dias2,saleId:sid,compMb:compMb2});
-      if($("sc-fiado").checked)S.debts.push({id:uid(),t:t,nome:cli||nu,rest:v,nota:(tipo==="megaSemanal"?"Megas semanal ":"Megas mensal ")+meg+" MB",tipo:"credito"});
-    }
-    save();
-    ["sc-cli","sc-num","sc-face","sc-val","sc-meg","sc-ttop-mb","sc-ttop-custo","sc-cred-face","sc-meg-comp","sc-meg-custo"].forEach(function(i){if($(i))$(i).value=""});
-    $("sc-fiado").checked=false;$("sc-tipo").value="credito";toggleCredFields();
-    render();toast("Venda registada");
-  },
-  delsale:function(id){
-    if(!confirm("Apagar venda?"))return;
-    S.mb=S.mb.filter(function(x){return x.saleId!==id});
-    S.plans=S.plans.filter(function(p){return p.saleId!==id});
-    S.sales=S.sales.filter(function(x){return x.id!==id});
-    save();render();toast("Apagada");
-  },
-  delsalecr:function(id){
-    if(!confirm("Apagar venda?"))return;
-    var sc=S.salesCred.filter(function(x){return x.id===id})[0];
-    if(sc&&sc.megSaleId)S.sales=S.sales.filter(function(x){return x.id!==sc.megSaleId});
-    S.cred=S.cred.filter(function(x){return x.saleId!==id});
-    if(sc&&sc.megSaleId)S.mb=S.mb.filter(function(x){return x.saleId!==sc.megSaleId});
-    else S.mb=S.mb.filter(function(x){return x.saleId!==id});
-    S.salesCred=S.salesCred.filter(function(x){return x.id!==id});
-    save();render();toast("Apagada");
-  },
-  renewsub:function(id){
-    var s=S.subs.filter(function(x){return x.id===id})[0];if(!s)return;
-    if(!confirm("Renovar "+s.desc+" para "+(s.cli||s.num)+"?"))return;
-    var t=Date.now(),base=Math.max(s.endTime,t);
-    s.endTime=base+s.dias*86400000;s.startTime=t;
-    var sid=uid(),sidMeg=uid();
-    if(s.tipo==="tudotop"){
-      S.salesCred.push({id:sid,t:t,cli:s.cli,num:s.num,face:s.pacote||0,val:s.val,tipo:s.tipo,renovacao:true,compMb:s.compMb||0,custoMeg:s.custo||0,megSaleId:(s.compMb>0?sidMeg:null)});
-      if(s.pacote)S.cred.push({id:uid(),t:t,mt:-s.pacote,tipo:"servico",nota:"Renovacao "+s.desc,saleId:sid});
-      if(s.compMb>0){S.mb.push({id:uid(),t:t,mb:-s.compMb,tipo:"complemento",nota:"Renovacao Tudo Top",saleId:sidMeg});S.sales.push({id:sidMeg,t:t,cli:s.cli,num:s.num,meg:s.compMb,val:0,tipo:"complemento",custo:s.custo||0,refCredito:sid,nota:"Renovacao Tudo Top"})}
-    }else if(s.tipo==="megaSemanal"||s.tipo==="megaMensal"){
-      S.salesCred.push({id:sid,t:t,cli:s.cli,num:s.num,face:s.face||0,val:s.val,meg:s.meg,tipo:s.tipo,renovacao:true,compMb:s.compMb||0,custoMeg:s.custo||0,megSaleId:(s.compMb>0?sidMeg:null)});
-      if(s.face>0)S.cred.push({id:uid(),t:t,mt:-s.face,tipo:"servico",nota:"Renovacao credito "+s.desc,saleId:sid});
-      if(s.compMb>0){S.mb.push({id:uid(),t:t,mb:-s.compMb,tipo:"envio",nota:"Renovacao "+s.desc,saleId:sidMeg});S.sales.push({id:sidMeg,t:t,cli:s.cli,num:s.num,meg:s.compMb,val:0,tipo:"complemento",custo:s.custo||0,refCredito:sid,nota:"Renovacao "+(s.tipo==="megaSemanal"?"Semanal":"Mensal")+" via credito"})}
-    }
-    save();render();toast("Renovada ate "+new Date(s.endTime).toLocaleDateString("pt-PT"));
-  },
-  delsub:function(id){
-    if(!confirm("Remover assinatura?"))return;
-    S.subs=S.subs.filter(function(x){return x.id!==id});
-    save();render();toast("Removida");
-  },
-  setgbpreco:function(){
-    var p=n("cfg-gbpreco");
-    if(!(p>0))return toast("Indique o preco por GB");
-    S.cfg.precoGb=p;save();rStock();toast("Preco por GB guardado: "+fN(p)+" MT");
-  },
-  addstock:function(){
-    var v=n("st-val"),q=n("st-meg"),u=+$("st-un").value||1;
-    if(!(v>0))return toast("Indique valor");
-    var t=Date.now(),sid=uid();
-    S.stock.push({id:sid,t:t,val:v,meg:q>0?fN(q)+" "+(u===1024?"GB":"MB"):""});
-    if(q>0)S.mb.push({id:uid(),t:t,mb:q*u,tipo:"compra",nota:"Compra",stockId:sid});
-    ["st-val","st-meg"].forEach(function(i){$(i).value=""});$("st-un").value="1";
-    save();render();toast("Compra registada");
-  },
-  delstock:function(id){
-    if(!confirm("Apagar compra?"))return;
-    S.stock=S.stock.filter(function(x){return x.id!==id});
-    S.mb=S.mb.filter(function(x){return x.stockId!==id});
-    save();render();toast("Apagada");
-  },
-  addstockcr:function(){
-    var face=n("stc-face"),v=n("stc-val");
-    if(!(face>0))return toast("Indique credito");
-    if(!(v>0))return toast("Indique valor pago");
-    var t=Date.now(),sid=uid();
-    S.stockCred.push({id:sid,t:t,face:face,val:v});
-    S.cred.push({id:uid(),t:t,mt:face,tipo:"compra",nota:"Compra credito",stockId:sid});
-    ["stc-face","stc-val"].forEach(function(i){$(i).value=""});
-    save();render();toast("Compra registada: "+fMT(face)+" face");
-  },
-  delstockcr:function(id){
-    if(!confirm("Apagar compra?"))return;
-    S.stockCred=S.stockCred.filter(function(x){return x.id!==id});
-    S.cred=S.cred.filter(function(x){return x.stockId!==id});
-    save();render();toast("Apagada");
-  },
-  usomb:function(){
-    var x=n("m-uso");if(!(x>0))return toast("Indique MB");
-    S.mb.push({id:uid(),t:Date.now(),mb:-x,tipo:"pessoal",nota:"Uso pessoal"});
-    $("m-uso").value="";save();render();toast("Uso registado: "+fMB(x));
-  },
-  setmb:function(){
-    var x=n("m-set");if(!(x>=0))return toast("Indique saldo");
-    var b=saldo(),diff=x-b;if(diff===0)return toast("Saldo ja e esse");
-    if(diff<0)S.mb.push({id:uid(),t:Date.now(),mb:diff,tipo:"pessoal",nota:"Diferenca saldo real"});
-    else S.mb.push({id:uid(),t:Date.now(),mb:diff,tipo:"ajuste",nota:"Saldo definido"});
-    $("m-set").value="";save();render();toast("Saldo: "+fMB(x));
-  },
-  adddebt:function(){
-    var nm=$("d-nome").value.trim(),v=n("d-val");
-    if(!nm||!(v>0))return toast("Preencha nome e valor");
-    S.debts.push({id:uid(),t:Date.now(),nome:nm,rest:v,nota:$("d-nota").value.trim(),tipo:mode==="megas"?"megas":"credito"});
-    ["d-nome","d-val","d-nota"].forEach(function(i){$(i).value=""});
-    save();render();toast("Divida adicionada");
-  },
-  pay:function(id){
-    var d=S.debts.filter(function(x){return x.id===id})[0];if(!d)return;
-    var inp=$("p-"+id),v=parseFloat(String(inp.value).replace(",","."));
-    if(!(v>0))v=d.rest;
-    if(v>=d.rest){S.debts=S.debts.filter(function(x){return x.id!==id});toast("Paga")}
-    else{d.rest-=v;toast("Restam "+fMT(d.rest))}
-    save();render();
-  },
-  tog:function(k){openC[k]=!openC[k];rClients()},
-  vender:function(k){
-    var isMg=mode==="megas",sa=isMg?S.sales:S.salesCred,cli="",nu="";
-    for(var i=0;i<sa.length;i++){var s=sa[i],sk=s.num||"n:"+String(s.cli||"").trim().toLowerCase();if(sk===k){if(s.cli&&!cli)cli=s.cli;if(s.num&&!nu)nu=s.num}}
-    var numLimpo=String(nu||"").replace(/\D/g,"");
-    if(isMg){$("s-cli").value=cli;$("s-num").value=nu}
-    else{$("sc-cli").value=cli;$("sc-num").value=nu}
-    show("sales");
-    if(numLimpo){
-      var copiou=false;
-      try{navigator.clipboard.writeText(numLimpo);copiou=true}catch(e){try{var ta=document.createElement("textarea");ta.value=numLimpo;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();document.execCommand("copy");ta.remove();copiou=true}catch(e2){}}
-      if(copiou)toast("Numero "+numLimpo+" copiado - cliente preenchido");
-      else toast("Cliente preenchido (numero no formulario)");
-      setTimeout(function(){if(isMg)$("s-val").focus();else $("sc-val").focus()},150);
-    }else{toast(cli?("Cliente "+cli+" - sem numero"):"Cliente preenchido");setTimeout(function(){if(isMg)$("s-val").focus();else $("sc-val").focus()},150)}
-  },
-  transfer:function(id){
-    var p=S.plans.filter(function(x){return x.id===id})[0];if(!p)return;
-    if(!confirm("Confirma transferencia de "+p.mbPerDay+" MB para "+(p.cli||p.num)+"?"))return;
-    var now=Date.now(),prev=p.nextTime;
-    p.daysDone++;
-    p.nextTime=prev+24*3600*1000-5*60*1000;
-    while(p.nextTime<=now)p.nextTime+=24*3600*1000;
-    S.mb.push({id:uid(),t:now,mb:0,tipo:"transferencia",nota:"Dia "+p.daysDone+" - "+(p.cli||p.num),planId:p.id});
-    if(p.daysDone>=p.totalDays){S.plans=S.plans.filter(function(x){return x.id!==id});toast("Plano concluido!")}
-    else{var nt=new Date(p.nextTime);var ts=nt.toLocaleString("pt-PT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});toast("Transferido. Proximo: "+ts+" (5 min mais cedo)")}
-    save();rPlans();rHome();
-  },
-  skipplan:function(id){
-    var p=S.plans.filter(function(x){return x.id===id})[0];if(!p)return;
-    if(!confirm("Saltar dia sem enviar?"))return;
-    var now=Date.now(),prev=p.nextTime;
-    p.daysDone++;p.nextTime=prev+24*3600*1000-5*60*1000;
-    while(p.nextTime<=now)p.nextTime+=24*3600*1000;
-    if(p.daysDone>=p.totalDays)S.plans=S.plans.filter(function(x){return x.id!==id});
-    save();rPlans();toast("Dia saltado");
-  },
-  cancelplan:function(id){
-    if(!confirm("Cancelar plano? Nao devolve megas."))return;
-    S.plans=S.plans.filter(function(x){return x.id!==id});
-    save();rPlans();toast("Plano cancelado");
-  },
-  settabela:function(){
-    var preco=n("t-preco"),qtd=n("t-qtd"),u=+$("t-un").value||1;
-    if(!(preco>0)||!(qtd>0))return toast("Preencha os dois campos");
-    S.cfg.tabela={preco:preco,mb:qtd*u};save();rStock();toast("Tabela: "+fN(preco)+" MT = "+fMb(qtd*u));
-  },
-  bkout:function(){$("bk").value=JSON.stringify(S);$("bk").select();try{navigator.clipboard.writeText($("bk").value);toast("Copiado")}catch(e){toast("Copie o texto")}},
-  bkin:function(){try{var o=JSON.parse($("bk").value);if(!o)throw 0;for(var k in S){if(o[k])S[k]=o[k]}if(o.cfg)S.cfg=o.cfg;save();render();toast("Restaurado")}catch(e){toast("Copia invalida")}},
-  bkfile:function(){try{var b=new Blob([JSON.stringify(S)],{type:"application/json"}),a=document.createElement("a"),d=new Date();a.href=URL.createObjectURL(b);a.download="megas-"+d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+".json";document.body.appendChild(a);a.click();a.remove();toast("Guardado")}catch(e){toast("Erro")}}
-};
-
-function setMode(m){
-  mode=m;
-  document.querySelectorAll(".modes button").forEach(function(b){b.classList.toggle("on",b.dataset.mode===m)});
-  render();
-}
-
-document.addEventListener("click",function(e){
-  var m=e.target.closest("[data-mode]");if(m){setMode(m.dataset.mode);return}
-  var t=e.target.closest("[data-tab]");if(t){show(t.dataset.tab);return}
-  var c=e.target.closest("[data-filter]");if(c){filter=c.dataset.filter;document.querySelectorAll("[data-filter]").forEach(function(x){x.classList.toggle("on",x===c)});rSales();return}
-  var a=e.target.closest("[data-act]");if(a&&A[a.dataset.act]){A[a.dataset.act](a.dataset.id);return}
-});
-
-$("c-q").addEventListener("input",rClients);
-$("s-val").addEventListener("input",autoMb);
-$("s-meg").addEventListener("input",autoCustoMegas);
-$("s-mbdia").addEventListener("input",autoCustoMegas);
-$("s-pacote").addEventListener("input",autoCustoMegas);
-$("s-plano").addEventListener("change",function(){
-  var v=+this.value;$("s-plf").style.display=v>0?"":"none";
-  if(v>0){var mb=n("s-mbdia")||100;$("s-plh").textContent="Total a enviar: "+(mb*v)+" MB em "+v+" dias"}
-  autoCustoMegas();
-});
-$("sc-tipo").addEventListener("change",toggleCredFields);
-$("sc-meg-comp").addEventListener("input",function(){var mb=n("sc-meg-comp");if(mb>0)$("sc-meg-custo").value=custoAutomatico(mb);else $("sc-meg-custo").value=""});
-$("sc-ttop-mb").addEventListener("input",function(){var mb=n("sc-ttop-mb");if(mb>0)$("sc-ttop-custo").value=custoAutomatico(mb);else $("sc-ttop-custo").value=""});
-$("p-mbdia").addEventListener("input",function(){var d=+$("p-dias").value||7,m=n("p-mbdia")||100;$("p-hint").textContent="Total a enviar: "+(m*d)+" MB em "+d+" dias";autoCustoPlan()});
-$("p-dias").addEventListener("change",function(){var d=+this.value,m=n("p-mbdia")||100;$("p-hint").textContent="Total a enviar: "+(m*d)+" MB em "+d+" dias";autoCustoPlan()});
-
-if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){try{navigator.serviceWorker.register("sw.js")}catch(e){}}
-
-setMode("megas");show("home");
-})();
-</script>
-</body>
-</html>
+    if(!(v>0))return toast("Indique valor rece
