@@ -287,23 +287,13 @@ nav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stro
 <script>
 (function(){
 var K="megas_v1",S={sales:[],stock:[],mb:[],debts:[],plans:[],cfg:{}};
-try{
-  var r=localStorage.getItem(K);
-  if(r){
-    var o=JSON.parse(r);
-    S.sales=(o.sales||[]).filter(function(s){return s.tipo!=="complemento"});
-    S.stock=o.stock||[];
-    S.mb=o.mb||[];
-    S.debts=(o.debts||[]).filter(function(d){return(d.tipo||"megas")==="megas"});
-    S.plans=o.plans||[];
-    if(o.cfg)S.cfg=o.cfg;
-  }
-}catch(e){}
+try{var r=localStorage.getItem(K);if(r){var o=JSON.parse(r);S.sales=(o.sales||[]).filter(function(s){return s.tipo!=="complemento"});S.stock=o.stock||[];S.mb=o.mb||[];S.debts=(o.debts||[]).filter(function(d){return(d.tipo||"megas")==="megas"});S.plans=o.plans||[];if(o.cfg)S.cfg=o.cfg}}catch(e){}
 var DEF="*162*8*2*{numero}*{megas}#",$=function(i){return document.getElementById(i)};
 var curTab="home",filter="today",openC={},tmr;
 
 function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast("Erro ao guardar")}}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function safe(v){var x=parseFloat(v);return isNaN(x)?0:x}
 function fMT(n){return Number(Math.round((n||0)*100)/100).toLocaleString("pt-PT",{maximumFractionDigits:2})+" MT"}
 function fMB(n){return Number(n||0).toLocaleString("pt-PT",{maximumFractionDigits:1})+" MB"}
 function fN(n){return Number(n||0).toLocaleString("pt-PT",{maximumFractionDigits:2})}
@@ -311,24 +301,17 @@ function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2
 function fd(t){return new Date(t).toLocaleString("pt-PT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}
 function fday(t){var d=new Date(t),n=new Date(),dt=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime(),td=new Date(n.getFullYear(),n.getMonth(),n.getDate()).getTime();if(dt===td)return"Hoje";if(dt===td-864e5)return"Ontem";return d.toLocaleDateString("pt-PT",{day:"2-digit",month:"2-digit"})}
 function toast(m){var e=$("toast");e.textContent=m;e.classList.add("on");clearTimeout(tmr);tmr=setTimeout(function(){e.classList.remove("on")},2400)}
-function timeUntil(t){
-  var now=Date.now(),diff=t-now,late=diff<0;diff=Math.abs(diff);
-  var days=Math.floor(diff/86400000),hours=Math.floor((diff%86400000)/3600000),mins=Math.floor((diff%3600000)/60000);
-  var str="";
-  if(days>0)str+=days+"d ";
-  if(hours>0||days>0)str+=hours+"h ";
-  str+=mins+"min";
-  return late?"Atrasado ha "+str:"Faltam "+str;
-}
+function timeUntil(t){var now=Date.now(),diff=t-now,late=diff<0;diff=Math.abs(diff);var days=Math.floor(diff/86400000),hours=Math.floor((diff%86400000)/3600000),mins=Math.floor((diff%3600000)/60000);var str="";if(days>0)str+=days+"d ";if(hours>0||days>0)str+=hours+"h ";str+=mins+"min";return late?"Atrasado ha "+str:"Faltam "+str}
 function n(id){return parseFloat(String($(id).value).replace(",","."))}
 function nc(v){v=String(v||"").replace(/\D/g,"");if(v.length===12&&v.indexOf("258")===0)v=v.slice(3);return v}
 function tpl(){return S.cfg.tpl||DEF}
 function ussd(nu,m){return tpl().replace("{numero}",nu).replace("{megas}",String(m).replace(/\D/g,""))}
 function dial(nu,m){location.href="tel:"+ussd(nu,m).replace(/#/g,"%23")}
-function saldo(){return S.mb.reduce(function(a,x){return a+x.mb},0)}
+function saldo(){return S.mb.reduce(function(a,x){return a+safe(x.mb)},0)}
 function fMb(mb){var r=Math.round(mb);if(r>=1024){var gb=r/1024;if(Math.abs(gb-Math.round(gb))<0.005)return Math.round(gb)+" GB";return fN(gb)+" GB ("+r+" MB)"}return r+" MB"}
 function calcMb(v){var t=S.cfg.tabela;if(!t||!(t.preco>0)||!(t.mb>0))return null;return(v/t.preco)*t.mb}
 function autoMb(){var v=n("s-val"),h=$("s-hint"),t=S.cfg.tabela;if(!t||!v||!(v>0)){h.textContent="";return}var mb=calcMb(v);$("s-meg").value=Math.round(mb);h.textContent="Calculado: "+fMb(mb)}
+function custoPorMb(){var val=S.stock.reduce(function(a,s){return a+safe(s.val)},0);var mb=S.mb.filter(function(x){return x.tipo==="compra"}).reduce(function(a,x){return a+safe(x.mb)},0);return mb>0?val/mb:0}
 
 function rHome(){
   var h=new Date().getHours(),g=h<12?"Bom dia":h<18?"Boa tarde":"Boa noite";
@@ -336,28 +319,33 @@ function rHome(){
   var b=saldo(),el=$("h-bal");el.className="bal"+(b<0?" neg":"");
   el.innerHTML='<small>Megas disponiveis</small><div class="big">'+fMB(b)+'</div>'+(Math.abs(b)>=1024?'<div class="bs">Aproximadamente '+fN(b/1024)+' GB</div>':'');
   var dt=new Date(),d0=new Date(dt.getFullYear(),dt.getMonth(),dt.getDate()).getTime(),w0=d0-6*864e5,m0=new Date(dt.getFullYear(),dt.getMonth(),1).getTime();
-  var ts=S.sales.filter(function(s){return s.t>=d0}),tv=ts.reduce(function(a,s){return a+s.val},0);
+  var ts=S.sales.filter(function(s){return s.t>=d0}),tv=ts.reduce(function(a,s){return a+safe(s.val)},0);
   $("h-today").textContent=fMT(tv);$("h-today-n").textContent=ts.length;
-  var gbToday=ts.reduce(function(a,s){return a+(s.meg||0)},0)/1024;
+  var gbToday=ts.reduce(function(a,s){return a+safe(s.meg)},0)/1024;
   $("h-gb-today").textContent=fN(gbToday)+" GB";
-  $("h-week").textContent=fMT(S.sales.filter(function(s){return s.t>=w0}).reduce(function(a,s){return a+s.val},0));
-  var ms=S.sales.filter(function(s){return s.t>=m0}),mv=ms.reduce(function(a,s){return a+s.val},0);
+  $("h-week").textContent=fMT(S.sales.filter(function(s){return s.t>=w0}).reduce(function(a,s){return a+safe(s.val)},0));
+  var ms=S.sales.filter(function(s){return s.t>=m0}),mv=ms.reduce(function(a,s){return a+safe(s.val)},0);
   $("h-month").textContent=fMT(mv);
-  var sumV=function(from){return S.sales.filter(function(x){return x.t>=from}).reduce(function(a,x){return a+x.val},0)};
-  var sumS=function(from){return S.stock.filter(function(x){return x.t>=from}).reduce(function(a,x){return a+x.val},0)};
-  var profitToday=Math.round((sumV(d0)-sumS(d0))*100)/100;
-  var profitWeek=Math.round((sumV(w0)-sumS(w0))*100)/100;
-  var profitMonth=Math.round((sumV(m0)-sumS(m0))*100)/100;
+  var cpm=custoPorMb();
+  var calcProfit=function(from){
+    var sl=S.sales.filter(function(s){return s.t>=from});
+    var v=sl.reduce(function(a,s){return a+safe(s.val)},0);
+    var c=sl.reduce(function(a,s){return a+safe(s.meg)*cpm},0);
+    return Math.round((v-c)*100)/100;
+  };
+  var profitToday=calcProfit(d0),profitWeek=calcProfit(w0),profitMonth=calcProfit(m0);
   $("h-profit-today").textContent=fMT(profitToday);
   $("h-prod").className="st "+(profitToday<0?"r":"g");
   $("h-profit-week").textContent=fMT(profitWeek);
   $("h-prow").className="st "+(profitWeek<0?"r":"g");
   $("h-profit").textContent=fMT(profitMonth);
   $("h-prc").className="st "+(profitMonth<0?"r":"g");
-  $("h-debts").textContent=fMT(S.debts.reduce(function(a,d){return a+d.rest},0));
+  $("h-debts").textContent=fMT(S.debts.reduce(function(a,d){return a+safe(d.rest)},0));
   $("h-plans").textContent=S.plans.filter(function(p){return p.daysDone<p.totalDays}).length;
-  var rec=S.sales.slice().sort(function(a,b){return b.t-a.t}).slice(0,3);
-  $("h-rec").innerHTML=rec.length?rec.map(function(s){return '<div class="row"><div class="info"><b>'+esc(s.cli||s.num||"Cliente")+'</b><small>'+esc(s.meg)+' MB - '+fd(s.t)+'</small></div><span class="val">'+fMT(s.val)+'</span></div>'}).join(""):'<div class="empty">Ainda sem vendas</div>';
+  var rec=S.sales.slice().sort(function(a,b){return (b.t||0)-(a.t||0)}).slice(0,3);
+  $("h-rec").innerHTML=rec.length?rec.map(function(s){
+    return '<div class="row"><div class="info"><b>'+esc(s.cli||s.num||"Cliente")+'</b><small>'+fMB(safe(s.meg))+' - '+fd(s.t)+'</small></div><span class="val">'+fMT(safe(s.val))+'</span></div>';
+  }).join(""):'<div class="empty">Ainda sem vendas</div>';
 }
 
 function rSales(){
@@ -365,19 +353,19 @@ function rSales(){
   var filtered=S.sales.filter(function(s){
     if(filter==="today")return s.t>=d0;if(filter==="week")return s.t>=w0;if(filter==="month")return s.t>=m0;return true;
   });
-  var total=filtered.reduce(function(a,s){return a+s.val},0);
+  var total=filtered.reduce(function(a,s){return a+safe(s.val)},0);
   $("sal-tot").innerHTML='<small>Total do periodo</small><b>'+fMT(total)+' <span style="color:var(--mu);font-size:.75rem">('+filtered.length+')</span></b>';
   if(!filtered.length){$("slist").innerHTML='<div class="empty">Sem vendas neste periodo</div>';return}
-  var sorted=filtered.slice().sort(function(a,b){return b.t-a.t}),gr={},ord=[];
+  var sorted=filtered.slice().sort(function(a,b){return (b.t||0)-(a.t||0)}),gr={},ord=[];
   sorted.forEach(function(s){var k=fday(s.t);if(!gr[k]){gr[k]=[];ord.push(k)}gr[k].push(s)});
   var html="";
   ord.forEach(function(k){
-    var it=gr[k],dt2=it.reduce(function(a,s){return a+s.val},0);
+    var it=gr[k],dt2=it.reduce(function(a,s){return a+safe(s.val)},0);
     html+='<div class="gh"><span>'+k+'</span><span>'+fMT(dt2)+'</span></div>';
     it.forEach(function(s){
       var desc=esc(s.meg)+' MB',extra="";
       if(s.plano>0&&s.pacoteMb>0){desc=esc(s.pacoteMb)+' MB (pacote)';extra="Envia "+esc(s.megStock||s.meg)+" MB do stock";}
-      html+='<div class="row"><div class="info"><b>'+esc(s.cli||s.num||"Cliente")+'</b><small>'+desc+' - '+fd(s.t)+'</small>'+(extra?'<small style="color:var(--ac);margin-top:2px">'+extra+'</small>':'')+'</div><div style="display:flex;align-items:center;gap:4px"><span class="val">'+fMT(s.val)+'</span><button class="x" data-act="delsale" data-id="'+s.id+'">X</button></div></div>';
+      html+='<div class="row"><div class="info"><b>'+esc(s.cli||s.num||"Cliente")+'</b><small>'+desc+' - '+fd(s.t)+'</small>'+(extra?'<small style="color:var(--ac);margin-top:2px">'+extra+'</small>':'')+'</div><div style="display:flex;align-items:center;gap:4px"><span class="val">'+fMT(safe(s.val))+'</span><button class="x" data-act="delsale" data-id="'+s.id+'">X</button></div></div>';
     });
   });
   $("slist").innerHTML=html;
@@ -421,21 +409,23 @@ function rStock(){
   var t=S.cfg.tabela;
   if(t&&t.preco>0&&t.mb>0){var mb=t.mb,q,un;if(mb%1024===0){q=mb/1024;un="1024"}else{q=mb;un="1"}$("t-preco").value=t.preco;$("t-qtd").value=q;$("t-un").value=un;$("t-info").innerHTML='<b style="color:var(--gr)">Ativa:</b> '+fN(t.preco)+' MT = '+fN(q)+' '+(un==="1024"?"GB":"MB")}
   else{$("t-preco").value="";$("t-qtd").value="";$("t-info").textContent="Sem tabela configurada"}
-  var us=-S.mb.filter(function(x){return x.tipo==="pessoal"}).reduce(function(a,x){return a+x.mb},0),nn2=S.mb.filter(function(x){return x.tipo==="pessoal"}).length;
+  var us=-S.mb.filter(function(x){return x.tipo==="pessoal"}).reduce(function(a,x){return a+safe(x.mb)},0),nn2=S.mb.filter(function(x){return x.tipo==="pessoal"}).length;
   $("m-info").innerHTML=nn2>0?'<b>Usado para si:</b> '+fMB(us)+' em '+nn2+' registo(s)':"Ainda sem uso pessoal";
-  var spent=S.stock.reduce(function(a,s){return a+s.val},0);
-  var bought=S.mb.filter(function(x){return x.tipo==="compra"}).reduce(function(a,x){return a+x.mb},0);
-  var allSold=S.sales.reduce(function(a,s){return a+s.val},0);
-  var pr=Math.round((allSold-spent)*100)/100;
-  var precoMedio=bought>0?Math.round(spent/bought*1024*100)/100:0;
-  $("stk-res").innerHTML='<div class="st"><small>Gasto total</small><b>'+fMT(spent)+'</b></div><div class="st"><small>MB total</small><b>'+fMB(bought)+'</b></div><div class="st '+(pr<0?"r":"g")+'"><small>Lucro total</small><b>'+fMT(pr)+'</b></div>';
+  var spent=S.stock.reduce(function(a,s){return a+safe(s.val)},0);
+  var bought=S.mb.filter(function(x){return x.tipo==="compra"}).reduce(function(a,x){return a+safe(x.mb)},0);
+  var cpm=custoPorMb();
+  var allSold=S.sales.reduce(function(a,s){return a+safe(s.val)},0);
+  var allCost=S.sales.reduce(function(a,s){return a+safe(s.meg)*cpm},0);
+  var pr=Math.round((allSold-allCost)*100)/100;
+  var precoMedio=bought>0?Math.round(cpm*1024*100)/100:0;
+  $("stk-res").innerHTML='<div class="st"><small>Custo megas vendidos</small><b>'+fMT(allCost)+'</b></div><div class="st"><small>MB total</small><b>'+fMB(bought)+'</b></div><div class="st '+(pr<0?"r":"g")+'"><small>Lucro total</small><b>'+fMT(pr)+'</b></div>';
   if(precoMedio>0)$("m-info").innerHTML+='<br><b>Preco medio do stock:</b> '+fN(precoMedio)+' MT/GB';
   var l=S.stock.slice().sort(function(a,b){return b.t-a.t});
   $("stk-list").innerHTML=l.length?l.map(function(s){return '<div class="row"><div class="info"><b>'+fMT(s.val)+'</b><small>'+(s.meg?esc(s.meg)+' - ':'')+fd(s.t)+'</small></div><button class="x" data-act="delstock" data-id="'+s.id+'">X</button></div>'}).join(""):'<div class="empty">Sem compras</div>';
 }
 
 function rDebts(){
-  var tot=S.debts.reduce(function(a,d){return a+d.rest},0);
+  var tot=S.debts.reduce(function(a,d){return a+safe(d.rest)},0);
   $("deb-hero").innerHTML='<small>Total a receber</small><div class="big">'+fMT(tot)+'</div><div class="bs">'+S.debts.length+' divida(s)</div>';
   var l=S.debts.slice().sort(function(a,b){return b.t-a.t});
   $("dlist").innerHTML=l.length?l.map(function(d){
@@ -449,7 +439,7 @@ function rClients(){
     var k=s.num||"n:"+String(s.cli||"").trim().toLowerCase();
     if(!s.num&&!s.cli)return;
     if(!g[k])g[k]={key:k,name:"",num:"",total:0,count:0,last:0,sales:[]};
-    var o=g[k];o.sales.push(s);o.total+=s.val;o.count++;
+    var o=g[k];o.sales.push(s);o.total+=safe(s.val);o.count++;
     if(s.t>o.last){o.last=s.t;if(s.cli)o.name=s.cli}
     if(s.num)o.num=s.num;
   });
@@ -458,7 +448,7 @@ function rClients(){
     o.debts=S.debts.filter(function(d){
       var dn=String(d.nome||"").trim().toLowerCase(),nota=String(d.nota||"");
       return (o.name&&dn===o.name.trim().toLowerCase())||(o.num&&dn===o.num.trim().toLowerCase())||(o.num&&nota.indexOf(o.num)>=0);
-    }).reduce(function(a,d){return a+d.rest},0);
+    }).reduce(function(a,d){return a+safe(d.rest)},0);
     return o;
   }).sort(function(a,b){return b.total-a.total});
   $("cli-sub").textContent=list.length+" cliente(s)";
@@ -624,14 +614,7 @@ var A={
     S.cfg.tabela={preco:preco,mb:qtd*u};save();rStock();toast("Tabela: "+fN(preco)+" MT = "+fMb(qtd*u));
   },
   bkout:function(){$("bk").value=JSON.stringify(S);$("bk").select();try{navigator.clipboard.writeText($("bk").value);toast("Copiado")}catch(e){toast("Copie o texto")}},
-  bkin:function(){try{var o=JSON.parse($("bk").value);if(!o)throw 0;
-    S.sales=(o.sales||[]).filter(function(s){return s.tipo!=="complemento"});
-    S.stock=o.stock||[];
-    S.mb=o.mb||[];
-    S.debts=(o.debts||[]).filter(function(d){return(d.tipo||"megas")==="megas"});
-    S.plans=o.plans||[];
-    if(o.cfg)S.cfg=o.cfg;
-    save();render();toast("Restaurado")}catch(e){toast("Copia invalida")}},
+  bkin:function(){try{var o=JSON.parse($("bk").value);if(!o)throw 0;S.sales=(o.sales||[]).filter(function(s){return s.tipo!=="complemento"});S.stock=o.stock||[];S.mb=o.mb||[];S.debts=(o.debts||[]).filter(function(d){return(d.tipo||"megas")==="megas"});S.plans=o.plans||[];if(o.cfg)S.cfg=o.cfg;save();render();toast("Restaurado")}catch(e){toast("Copia invalida")}},
   bkfile:function(){try{var b=new Blob([JSON.stringify(S)],{type:"application/json"}),a=document.createElement("a"),d=new Date();a.href=URL.createObjectURL(b);a.download="megas-"+d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+".json";document.body.appendChild(a);a.click();a.remove();toast("Guardado")}catch(e){toast("Erro")}}
 };
 
