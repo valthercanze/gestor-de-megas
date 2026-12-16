@@ -72,28 +72,6 @@ nav button.on{color:var(--acc);border-top-color:var(--acc);font-weight:700}
   <div id="slist"></div>
 </section>
 
-<section id="t-cred" class="tab">
-  <h1>Crédito</h1>
-  <p class="note" style="margin-top:0">Escolha um pacote da operadora e some megas extra para chegar ao que o cliente quer. Os megas extra saem do stock e ficam no histórico.</p>
-  <div id="cpanel" hidden>
-    <div class="row"><b id="c-tit"></b><button class="mini" data-act="cclose">Fechar</button></div>
-    <div class="two"><input id="c-cli" placeholder="Nome (opcional)"><input id="c-num" type="tel" inputmode="numeric" placeholder="Número (9 dígitos)"></div>
-    <div class="two"><input id="c-ex" type="number" inputmode="decimal" placeholder="Megas extra (MB)"><input id="c-val" type="number" inputmode="decimal" placeholder="Total (MT)"></div>
-    <p class="note" id="c-hint"></p>
-    <label class="chk"><input id="c-fiado" type="checkbox"> Ficou a dever</label>
-    <button class="btn" data-act="cpay">Transferir pacote e registar</button>
-    <button class="btn s" data-act="csave">Só registar (já enviei)</button>
-  </div>
-  <div id="klist"></div>
-  <details><summary>+ Novo pacote</summary>
-    <select id="k-tipo"><option value="top">Tudo Top</option><option value="sem">Semanal</option><option value="men">Mensal</option></select>
-    <input id="k-nome" placeholder="Nome (ex.: Tudo Top 100)">
-    <div class="two"><input id="k-mb" placeholder="Megas (ex.: 2 GB)"><input id="k-val" type="number" inputmode="decimal" placeholder="Preço (MT)"></div>
-    <input id="k-cod" placeholder="Código USSD (opcional, use {numero})">
-    <button class="btn" data-act="addpk">Guardar pacote</button>
-  </details>
-</section>
-
 <section id="t-stock" class="tab">
   <h1>Stock de megas</h1>
   <div id="mstats"></div>
@@ -184,14 +162,14 @@ nav button.on{color:var(--acc);border-top-color:var(--acc);font-weight:700}
 
 <div id="toast"></div>
 <nav>
-  <button data-tab="sales" class="on">Vendas</button><button data-tab="cred">Crédito</button><button data-tab="stock">Stock</button><button data-tab="debts">Dívidas</button><button data-tab="ups">Agenda</button><button data-tab="cli">Clientes</button>
+  <button data-tab="sales" class="on">Vendas</button><button data-tab="stock">Stock</button><button data-tab="debts">Dívidas</button><button data-tab="ups">Agenda</button><button data-tab="cli">Clientes</button>
 </nav>
 
 <script>
 (function(){
 var K="megas_v1",S={},alerts=[],cur="sales",from="sales",cs=null,wt,tt;
 try{S=JSON.parse(localStorage.getItem(K))||{}}catch(e){}
-var DEF="*162*8*2*{numero}*{megas}#",TABS=["sales","cred","stock","debts","ups","cli","rep","cfg"];
+var DEF="*162*8*2*{numero}*{megas}#",TABS=["sales","stock","debts","ups","cli","rep","cfg"];
 function norm(){["sales","debts","ups","stock","mb","pk"].forEach(function(k){if(!Array.isArray(S[k]))S[k]=[]});S.cfg=S.cfg||{}}norm();
 var $=function(i){return document.getElementById(i)};
 function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast("Não foi possível guardar os dados.")}}
@@ -228,7 +206,7 @@ function R(l,v,c){return '<div class="row"><span>'+l+'</span><b'+(c?' class="neg
 var X='<span aria-hidden="true">✕</span>';
 
 /* render */
-function ref(){save();rBal();rPend();rAlerts();var f={sales:rSales,cred:rCred,stock:rStock,debts:rDebts,ups:rUps,cli:rCli,rep:rRep}[cur];if(f)f()}
+function ref(){save();rBal();rPend();rAlerts();var f={sales:rSales,stock:rStock,debts:rDebts,ups:rUps,cli:rCli,rep:rRep}[cur];if(f)f()}
 function rBal(){$("bal").innerHTML='<b>Controlo de Megas</b><button class="gear" data-tab="cfg" aria-label="Definições">⚙</button>'}
 function rAlerts(){$("alerts").innerHTML=alerts.map(function(a){var u=S.ups.filter(function(x){return x.id===a.id})[0];return '<div class="al"><span>'+esc(a.txt)+'</span><span class="acts">'+(u&&u.num?'<button class="mini ok" data-act="sendup" data-id="'+a.id+'">Enviar</button>':'')+'<button class="mini" data-act="dis" data-id="'+a.id+'">OK</button></span></div>'}).join("")}
 function rPend(){var p=S.pend;if(!p){$("pend").innerHTML="";return}
@@ -242,13 +220,6 @@ function rSales(){
  var l=S.sales.slice().sort(function(a,b){return b.t-a.t}).slice(0,30);
  $("slist").innerHTML=l.length?l.map(function(s){return '<div class="row"><div class="t"><b>'+esc(s.cli||"Cliente")+' · '+esc(s.meg||"megas")+'</b><small>'+fd(s.t)+(s.num?' · '+esc(s.num):'')+'</small></div><div class="acts"><b>'+mt(s.val)+'</b><button class="mini x" data-act="delsale" data-id="'+s.id+'" aria-label="Apagar venda">'+X+'</button></div></div>'}).join(""):'<div class="empty">Ainda não há vendas.</div>';
  updHint()}
-function rCred(){
- var L={top:"Tudo Top",sem:"Semanais",men:"Mensais"},h="";
- Object.keys(L).forEach(function(t){var l=S.pk.filter(function(k){return k.tipo===t});if(!l.length)return;
-  h+='<h2>'+L[t]+'</h2><div class="cd">'+l.map(function(k){return '<div class="row"><div class="t"><b>'+esc(k.nome)+'</b><small>'+esc(k.mb||"")+(k.cod?' · USSD':'')+'</small></div><div class="acts"><b>'+mt(k.val)+'</b><button class="mini ok" data-act="selpk" data-id="'+k.id+'">Vender</button><button class="mini x" data-act="delpk" data-id="'+k.id+'" aria-label="Apagar pacote">'+X+'</button></div></div>'}).join("")+'</div>'});
- $("klist").innerHTML=h||'<div class="empty">Sem pacotes. Adicione o primeiro em “Novo pacote”.</div>';
- var k=pkSel();$("cpanel").hidden=!k;if(k)$("c-tit").textContent=k.nome+" · "+mt(k.val)}
-function pkSel(){return S.pk.filter(function(k){return k.id===cs})[0]}
 function rStock(){
  var d0=new Date().setHours(0,0,0,0),sm=function(t){return S.mb.filter(function(x){return x.tipo===t}).reduce(function(a,x){return a+x.mb},0)};
  var lh=sum(S.sales.filter(function(x){return x.t>=d0}),"val")-sum(S.stock.filter(function(x){return x.t>=d0}),"val");
@@ -289,7 +260,6 @@ function rRep(){
 /* cálculo de megas a partir do preço */
 function updHint(){var g=mtgb(),v=num("s-val"),h=$("s-hint");h.textContent=!g?"Defina o preço de 1 GB em Stock para calcular os megas.":(v>0&&!($("s-plano").value>1)?"= "+nf(v/g*1024)+" MB":"")}
 function calc(){var g=mtgb(),v=num("s-val"),m=$("s-meg");updHint();if(!g||!(v>0)||m.dataset.m||+$("s-plano").value>1)return;m.value=Math.round(v/g*1024)}
-function ccalc(){var k=pkSel(),g=mtgb(),e=num("c-ex")||0,v=$("c-val");if(!k)return;$("c-hint").textContent=g&&e>0?"Pacote "+mt(k.val)+" + extra "+mt(e/1024*g):"";if(v.dataset.m||!g)return;v.value=+(k.val+e/1024*g).toFixed(2)}
 function updPh(){$("s-meg").placeholder=(+$("s-plano").value>1)?"MB por dia (vazio = "+daily()+")":"Megas (MB)"}
 
 /* vendas */
@@ -305,7 +275,7 @@ function addSale(c){
  if(c.fiado)S.debts.push({id:uid(),t:Date.now(),nome:c.cli||c.num||"Cliente",rest:c.val,nota:lab+(c.num?" · "+c.num:"")});
  if(c.pk){if(c.ex>0)usar(c.ex,c.cli||c.num,"envio",sid)}else{ex=agendar(c);usar(c.meg,c.cli||c.num,"envio",sid)}
  return ex}
-function clr(){["s-cli","s-num","s-meg","s-val","c-cli","c-num","c-ex","c-val"].forEach(function(i){$(i).value="";delete $(i).dataset.m});$("s-plano").value="0";$("s-fiado").checked=false;$("c-fiado").checked=false;$("c-hint").textContent="";updPh();updHint()}
+function clr(){["s-cli","s-num","s-meg","s-val"].forEach(function(i){$(i).value="";delete $(i).dataset.m});$("s-plano").value="0";$("s-fiado").checked=false;updPh();updHint()}
 
 /* avisos */
 function beep(){try{var C=window.AudioContext||window.webkitAudioContext,c=new C(),o=c.createOscillator(),g=c.createGain();o.frequency.value=880;g.gain.value=.2;o.connect(g);g.connect(c.destination);o.start();setTimeout(function(){o.stop();c.close()},450)}catch(e){}}
@@ -319,7 +289,7 @@ function show(t){cur=t;if(t!=="rep"&&t!=="cfg")from=t;TABS.forEach(function(i){$
 
 var A={
  back:function(){show(from)},
- savegb:function(){var v=num("gb-val");if(!(v>0))return toast("Escreva quanto vale 1 GB em MT.");S.cfg.mtgb=v;save();calc();ccalc();rStock();toast("Guardado: 1 GB = "+mt(v))},
+ savegb:function(){var v=num("gb-val");if(!(v>0))return toast("Escreva quanto vale 1 GB em MT.");S.cfg.mtgb=v;save();calc();rStock();toast("Guardado: 1 GB = "+mt(v))},
  fq:function(id){var n=new Date(),t=new Date(n.getFullYear(),n.getMonth(),n.getDate()),a=t,b=t;
   if(id==="ontem")a=b=new Date(t.getTime()-864e5);else if(id==="7")a=new Date(t.getTime()-6*864e5);else if(id==="mes")a=new Date(n.getFullYear(),n.getMonth(),1);
   $("f-de").value=dl(a);$("f-ate").value=dl(b);rRep()},
@@ -343,19 +313,6 @@ var A={
  pdpk:function(){if(S.pend&&S.pend.pk&&S.pend.pk.cod)dialPk(S.pend)},
  reuse:function(k){var g=groups().filter(function(x){return x.k===k})[0];if(!g)return;show("sales");$("s-cli").value=g.name||"";$("s-num").value=g.num||"";$("fsale").open=true;if(g.num)cp(g.num);$("s-val").focus()},
  cx:function(k){openC[k]=!openC[k];rCli()},
- /* crédito */
- addpk:function(){var n=$("k-nome").value.trim(),v=num("k-val");if(!n||!(v>0))return toast("Escreva o nome e o preço.");
-  S.pk.push({id:uid(),tipo:$("k-tipo").value,nome:n,mb:$("k-mb").value.trim(),val:v,cod:$("k-cod").value.trim()});["k-nome","k-mb","k-val","k-cod"].forEach(function(i){$(i).value=""});ref();toast("Pacote guardado.")},
- delpk:function(id){S.pk=S.pk.filter(function(k){return k.id!==id});if(cs===id)cs=null;ref()},
- selpk:function(id){cs=id;["c-ex","c-val"].forEach(function(i){delete $(i).dataset.m});$("c-ex").value="";$("c-val").value=pkSel().val;$("c-hint").textContent="";ref();window.scrollTo(0,0)},
- cclose:function(){cs=null;ref()},
- cpay:function(){var k=pkSel(),n=ncode($("c-num").value),e=num("c-ex")||0,v=num("c-val");if(!k)return;
-  if(n.length!==9)return toast("Escreva o número com 9 dígitos.");if(!(v>0))return toast("Escreva o total.");
-  if(e>0&&S.mb.length&&e>saldo())toast("Atenção: só tem "+mbs(saldo())+" disponíveis.");
-  S.pend={cli:$("c-cli").value.trim(),num:n,meg:"",ex:e,val:v,fiado:$("c-fiado").checked,pk:{nome:k.nome,cod:k.cod||""}};ref();
-  if(k.cod)dialPk(S.pend);else if(e>0)dial(n,e)},
- csave:function(){var k=pkSel(),v=num("c-val");if(!k)return;if(!(v>0))return toast("Escreva o total.");
-  addSale({cli:$("c-cli").value.trim(),num:ncode($("c-num").value),meg:"",ex:num("c-ex")||0,val:v,fiado:$("c-fiado").checked,pk:{nome:k.nome}});clr();ref();toast("Venda registada.")},
  /* stock */
  addstock:function(){var v=num("st-val");if(!(v>0))return toast("Escreva quanto gastou.");var w=$("st-when").value,t=w?new Date(w).getTime():Date.now();if(isNaN(t))return toast("Data inválida.");
   var q=num("st-meg"),u=+$("st-un").value||1,m=q>0?q*u:0,sid=uid();
@@ -398,13 +355,11 @@ var A={
 };
 function rCfg(){var g=$("gb-val");if(g)g.value=S.cfg.mtgb>0?S.cfg.mtgb:"";document.querySelectorAll("[data-cfg]").forEach(function(i){var v=S.cfg[i.dataset.cfg];i.value=v!=null?v:""})}
 document.addEventListener("click",function(e){var b=e.target.closest("[data-act],[data-tab]");if(!b)return;if(b.dataset.tab)return show(b.dataset.tab);A[b.dataset.act](b.dataset.id)});
-document.querySelectorAll("[data-cfg]").forEach(function(i){i.addEventListener("input",function(){var k=this.dataset.cfg,v=this.value.trim();S.cfg[k]=this.type==="number"?(v===""?undefined:parseFloat(v.replace(",","."))):v;save();if(k==="mtgb"){calc();ccalc()}if(k==="daily")updPh()})});
+document.querySelectorAll("[data-cfg]").forEach(function(i){i.addEventListener("input",function(){var k=this.dataset.cfg,v=this.value.trim();S.cfg[k]=this.type==="number"?(v===""?undefined:parseFloat(v.replace(",","."))):v;save();if(k==="mtgb")calc();if(k==="daily")updPh()})});
 $("bkf").addEventListener("change",function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){$("bk").value=r.result;A.bkin()};r.readAsText(f)});
 $("s-val").addEventListener("input",calc);
 $("s-meg").addEventListener("input",function(){if(this.value)this.dataset.m="1";else delete this.dataset.m});
 $("s-plano").addEventListener("change",function(){updPh();updHint()});
-$("c-ex").addEventListener("input",ccalc);
-$("c-val").addEventListener("input",function(){if(this.value)this.dataset.m="1";else delete this.dataset.m;ccalc()});
 $("c-q").addEventListener("input",rCli);
 ["f-de","f-ate"].forEach(function(i){$(i).addEventListener("input",rRep);$(i).addEventListener("change",rRep)});
 $("f-de").value=$("f-ate").value=dl(new Date());
