@@ -14,7 +14,7 @@ body{margin:0;border-top:6px solid var(--acc);background:var(--bg);color:var(--i
 main{max-width:520px;margin:0 auto;padding:0 16px 16px}
 #top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line);margin:0 -16px;padding:10px 16px 8px}
 .bal{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.bal>div{cursor:pointer}.bal small{display:block;color:var(--mute);font-size:.8rem}.bal b{font-size:1.1rem}
+.bal>div{cursor:pointer}.bal small{display:block;color:var(--mute);font-size:.8rem}.bal b{font-size:1.3rem}.bal.neg b{color:var(--neg)}
 .gear{border:0;background:none;color:var(--mute);font-size:1.4rem;cursor:pointer;padding:4px 8px}
 h1{font-size:1.1rem;margin:16px 0 6px}h2{font-size:.9rem;color:var(--mute);font-weight:600;margin:20px 0 4px}
 .tab{display:none}.tab.on{display:block}
@@ -208,7 +208,7 @@ var X='<span aria-hidden="true">✕</span>';
 
 /* render */
 function ref(){save();rBal();rPend();rAlerts();var f={sales:rSales,stock:rStock,debts:rDebts,ups:rUps,cli:rCli,rep:rRep}[cur];if(f)f()}
-function rBal(){$("bal").innerHTML='<b>Controlo de Megas</b><button class="gear" data-tab="cfg" aria-label="Definições">⚙</button>'}
+function rBal(){var b=saldo();$("bal").className="bal"+(b<=0?" neg":"");$("bal").innerHTML='<div data-tab="stock"><small>Megas disponíveis</small><b>'+mbs(b)+(Math.abs(b)>=1024?' ≈ '+nf(b/1024)+' GB':'')+'</b></div><button class="gear" data-tab="cfg" aria-label="Definições">⚙</button>'}
 function rAlerts(){$("alerts").innerHTML=alerts.map(function(a){var u=S.ups.filter(function(x){return x.id===a.id})[0];return '<div class="al"><span>'+esc(a.txt)+'</span><span class="acts">'+(u&&u.num?'<button class="mini ok" data-act="sendup" data-id="'+a.id+'">Enviar</button>':'')+'<button class="mini" data-act="dis" data-id="'+a.id+'">OK</button></span></div>'}).join("")}
 function rPend(){var p=S.pend;if(!p){$("pend").innerHTML="";return}
  var d=p.pk?p.pk.nome+(p.ex>0?" + "+nf(p.ex)+" MB":""):p.meg;
